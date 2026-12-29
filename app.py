@@ -1,153 +1,100 @@
 
-import streamlit as st
-import tensorflow as tf
-import numpy as np
-from PIL import Image
-
-st.set_page_config(
-    page_title="Classification binaire dermatoscopique",
-    page_icon="🔬",
-    layout="wide"
-)
-
-# TITRE
-st.title("🔬 Classification binaire d'images dermatoscopiques")
-
-st.markdown("""
-### Projet académique — Deep Learning et CNN
-
-Cette application présente un prototype expérimental de
-classification binaire d'images dermatoscopiques avec le dataset HAM10000.
-""")
-
-st.info(
-    "Cette application est destinée à l'expérimentation académique. "
-    "Elle ne constitue pas un outil de diagnostic médical."
-)
-
-# 1. INFORMATIONS SUR LE DATASET
-st.header("1. Présentation du dataset HAM10000")
-
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric("Images initiales", "10 015")
-col2.metric("Images utilisées", "8 777")
-col3.metric("Catégories", "7")
-col4.metric("Classes", "2")
-
-st.markdown("""
-Les sept catégories utilisées :
-
-- NV : Nævus mélanocytaires
-- MEL : Mélanomes
-- BKL : Lésions kératosiques bénignes
-- BCC : Carcinomes basocellulaires
-- AKIEC : Kératoses actiniques et carcinomes intraépidermiques
-- VASC : Lésions vasculaires
-- DF : Dermatofibromes
-""")
-
-st.markdown("""
-**Regroupement binaire :**
-
-- Classe 0 : NV, BKL, DF et VASC.
-- Classe 1 : MEL, BCC et AKIEC.
 """)
 
 # 2. ARCHITECTURE CNN
-st.header("2. Architecture du modèle CNN")
+st.en-tête("2. Architecture du modèle CNN")
 
-st.markdown("""
-Le modèle utilise un réseau de neurones convolutif (CNN).
+st.Markdown("""
+Le modèle utilise un réseau de neurones convolutifs (CNN).
 
 Principales étapes :
 
-1. Image RGB redimensionnée en 128 × 128 pixels.
+1. Image RVB redimensionnée en 128 × 128 pixels.
 2. Couches convolutives pour extraire les caractéristiques.
-3. Batch Normalization et fonctions ReLU.
+3. Normalisation des lots et fonctions ReLU.
 4. MaxPooling pour réduire les dimensions.
-5. Global Average Pooling.
+5. Mise en commun moyenne mondiale.
 6. Dropout pour limiter le surapprentissage.
 7. Couche Dense avec activation sigmoïde pour la classification binaire.
 """)
 
 # 3. PERFORMANCES
-st.header("3. Performances expérimentales")
+st.en-tête("3. Performances expérimentales")
 
-st.markdown("""
-Les résultats ci-dessous correspondent aux évaluations
-expérimentales précédemment obtenues sur le jeu de test.
+st.Markdown("""
+Les résultats ci-dessous correspondant aux évaluations
+expérimentales obtenues précédemment sur le jeu de test.
 """)
 
-col1, col2 = st.columns(2)
+col1,col2 = st.colonnes(2)
 
-with col1:
-    st.subheader("CNN 1")
-    st.metric("Exactitude (Accuracy)", "≈ 60 %")
-    st.metric("F1-score macro", "≈ 0,58")
+avec col1:
+    st.sous-titre("CNN 1")
+    st.métrique("Exactitude (Précision)","≈ 60 %")
+    st.métrique("Macro score F1","≈ 0,58")
 
-with col2:
-    st.subheader("CNN 2")
-    st.metric("Exactitude (Accuracy)", "79,95 %")
-    st.metric("F1-score macro", "≈ 0,69")
+avec col2:
+    st.sous-titre("CNN 2")
+    st.métrique("Exactitude (Précision)","79,95 %")
+    st.métrique("Macro score F1","≈ 0,69")
 
-st.warning(
+st.avertissement(
     "Ces résultats sont expérimentaux. La classe 1 reste moins "
-    "bien reconnue que la classe 0. Les performances ne permettent "
+    "bien reconnu que la classe 0. Les performances ne permettent "
     "pas une utilisation clinique."
 )
 
 # 4. CLASSIFICATION
-st.header("4. Tester le modèle CNN")
+st.en-tête("4. Tester le modèle CNN")
 
-@st.cache_resource
+@st.ressource_cache
 def load_model():
-    return tf.keras.models.load_model(
+    retour tf.keras.modèles.load_model(
         "/content/cnn_dermatoscopie.keras"
     )
 
-model = load_model()
+modèle = load_model()
 
-uploaded_file = st.file_uploader(
+fichier_téléchargé = st.Téléchargeur de fichiers(
     "Choisir une image dermatoscopique",
-    type=["jpg", "jpeg", "png"]
+    type=["jpg","jpeg","png"]
 )
 
-if uploaded_file is not None:
+si fichier_téléchargé est pas Aucun:
 
-    image = Image.open(uploaded_file).convert("RGB")
+    image = Image.ouvrir(fichier_téléchargé).convertir("RGB")
 
-    col1, col2 = st.columns(2)
+    col1,col2 = st.colonnes(2)
 
-    with col1:
+    avec col1:
         st.image(
             image,
-            caption="Image sélectionnée",
-            use_container_width=True
+            légende="Image sélectionnée",
+            use_container_width=Vrai
         )
 
-    image_resized = image.resize((128, 128))
-    image_array = np.array(image_resized) / 255.0
-    image_array = np.expand_dims(image_array, axis=0)
+    image_resized = image.redimensionner((128,128))
+    tableau_image = np.tableau(image_resized)/ 255.0
+    tableau_image = np.expand_dims(tableau_image,axe=0)
 
-    prediction = float(
-        model.predict(image_array, verbose=0)[0][0]
+    prédiction = flottant(
+        modèle.prédire(tableau_image,verbeux=0)[0][0]
     )
 
     seuil = 0.4
 
-    with col2:
-        st.subheader("Résultat de la classification")
+    avec col2:
+        st.sous-titre("Résultat du classement")
 
-        st.metric(
+        st.métrique(
             "Score de sortie du modèle",
-            f"{prediction:.4f}"
+            f"{prédiction:.4f}"
         )
 
-        if prediction >= seuil:
-            st.warning("Classe prédite : 1")
+        si prédiction >= seuil:
+            st.avertissement("Classe prédite : 1")
 
-            st.markdown("""
+            st.Markdown("""
             **Catégories associées :**
 
             - MEL : Mélanomes
@@ -155,10 +102,10 @@ if uploaded_file is not None:
             - AKIEC : Kératoses actiniques et carcinomes intraépidermiques
             """)
 
-        else:
-            st.success("Classe prédite : 0")
+        sinon:
+            st.succès("Classe prédite : 0")
 
-            st.markdown("""
+            st.Markdown("""
             **Catégories associées :**
 
             - NV : Nævus mélanocytaires
@@ -167,17 +114,16 @@ if uploaded_file is not None:
             - VASC : Lésions vasculaires
             """)
 
-    st.caption(
+    st.légende(
         "Le score affiché est une sortie du modèle et ne constitue "
         "pas une probabilité médicale calibrée."
     )
 
 # PIED DE PAGE
-st.divider()
+st.séparateur()
 
-st.caption(
+st.légende(
     "Projet académique de classification binaire par Deep Learning. "
-    "Les prédictions sont expérimentales et ne constituent pas "
+    "Les prédictions sont expérimentales et ne constituant pas"
     "un diagnostic médical."
 )
-
