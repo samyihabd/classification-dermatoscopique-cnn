@@ -6,7 +6,7 @@ from PIL import Image
 from pathlib import Path
 
 # =========================================================
-# DERMAAI PREMIUM — classification séparée de deux photos
+# DERMAAI PREMIUM — classification séparée de plusieurs photos
 # Fichiers attendus à la racine :
 #   app.py
 #   cnn_dermatoscopie (1).keras
@@ -144,7 +144,7 @@ def show_prediction(title, image, score):
         st.caption(f"Seuil appliqué : {THRESHOLD:.2f}. Le score est une sortie du modèle, pas une probabilité médicale validée.")
 
 # ------------------------- NAVIGATION -------------------------
-PAGES = ["Accueil", "Présentation du CNN", "Résultats expérimentaux", "Tester deux photos"]
+PAGES = ["Accueil", "Présentation du CNN", "Résultats expérimentaux", "Tester plusieurs photos"]
 if "page" not in st.session_state:
     st.session_state.page = "Accueil"
 
@@ -217,93 +217,132 @@ elif st.session_state.page == "Résultats expérimentaux":
     """)
     st.warning("Ces résultats sont expérimentaux et ne démontrent pas une aptitude au diagnostic médical.")
 
-# ------------------------- TEST DE DEUX PHOTOS -------------------------
-elif st.session_state.page == "Tester deux photos":
+# ------------------------- TEST DE PLUSIEURS PHOTOS -------------------------
+elif st.session_state.page == "Tester plusieurs photos":
     section_header(
         "ESPACE DE TEST",
-        "Analyser deux photos séparément",
-        "Importe une seule image composée de deux photos. L'application la découpe puis lance deux prédictions indépendantes."
+        "Analyser plusieurs photos séparément",
+        "Importe une seule image qui contient une grille de photos. Chaque case sera découpée puis envoyée individuellement au CNN."
     )
+
     st.markdown("""
     <div class="panel panel-accent">
-      <div class="section-kicker">COMMENT PRÉPARER L'IMAGE</div>
-      <h3>Deux photos dans un seul fichier</h3>
-      <p>Place les deux images côte à côte, sans les superposer. Choisis ensuite le sens de découpage correspondant à ton montage.</p>
+      <div class="section-kicker">IMPORTER UNE GRILLE DE PHOTOS</div>
+      <h3>Une image composée de plusieurs photos</h3>
+      <p>Exemple : pour une grille de 4 lignes et 3 colonnes, l'application découpe automatiquement 12 cases. Tu peux modifier le nombre de lignes et de colonnes selon ton image.</p>
     </div>
     """, unsafe_allow_html=True)
 
-    orientation = st.radio(
-        "Disposition des deux photos",
-        ["Côte à côte (gauche / droite)", "L'une au-dessus de l'autre (haut / bas)"],
-        horizontal=False,
-        key="dermaai_orientation"
+    uploaded_file = st.file_uploader(
+        "Importer l'image contenant la grille",
+        type=["jpg", "jpeg", "png"],
+        key="dermaai_grid_upload"
     )
 
-    uploaded_file = st.file_uploader(
-        "Importer l'image contenant les deux photos",
-        type=["jpg", "jpeg", "png"],
-        key="dermaai_two_images_upload"
-    )
+    c1, c2 = st.columns(2)
+    with c1:
+        rows = st.number_input("Nombre de lignes", min_value=1, max_value=10, value=4, step=1)
+    with c2:
+        cols = st.number_input("Nombre de colonnes", min_value=1, max_value=10, value=3, step=1)
 
     if uploaded_file is not None:
         try:
             image_bytes = uploaded_file.getvalue()
-            signature = hashlib.md5(image_bytes + orientation.encode("utf-8")).hexdigest()
             composite = Image.open(uploaded_file).convert("RGB")
-            first_image, second_image = split_composite(composite, orientation)
+            width, height = composite.size
+            rows, cols = int(rows), int(cols)
 
-            st.markdown('<div class="section-kicker">APERÇU DES DEUX PHOTOS DÉCOUPÉES</div>', unsafe_allow_html=True)
-            p1, p2 = st.columns(2, gap="large")
-            with p1:
-                st.image(first_image, caption="Photo 1 — partie gauche / supérieure", use_container_width=True)
-            with p2:
-                st.image(second_image, caption="Photo 2 — partie droite / inférieure", use_container_width=True)
+            # Découpage régulier, en conservant tous les pixels malgré les arrondis.
+            tiles = []
+            for row in range(rows):
+                for col in range(cols):
+                    left = round(col * width / cols)
+                    right = round((col + 1) * width / cols)
+                    top = round(row * height / rows)
+                    bottom = round((row + 1) * height / rows)
+                    tiles.append(composite.crop((left, top, right, bottom)))
 
-            if min(first_image.size) < 20 or min(second_image.size) < 20:
-                st.error("L'image est trop petite pour être séparée correctement.")
+            signature = hashlib.md5(
+                image_bytes + f"{rows}x{cols}".encode("utf-8")
+            ).hexdigest()
+
+            st.markdown('<div class="section-kicker">IMAGE ORIGINALE</div>', unsafe_allow_html=True)
+            st.image(composite, caption=f"Grille importée · {rows} lignes × {cols} colonnes · {len(tiles)} photos", use_container_width=True)
+
+            st.markdown('<div class="section-kicker">APERÇU DES PHOTOS DÉCOUPÉES</div>', unsafe_allow_html=True)
+            st.caption("Vérifie que chaque case contient bien une seule photo avant de lancer les prédictions.")
+
+            preview_columns = st.columns(min(cols, 4), gap="small")
+            for index, tile in enumerate(tiles):
+                with preview_columns[index % len(preview_columns)]:
+                    st.image(tile, caption=f"Photo {index + 1}", use_container_width=True)
+
+            too_small = any(min(tile.size) < 20 for tile in tiles)
+            if too_small:
+                st.error("Certaines cases sont trop petites. Importe une image de meilleure résolution ou réduis le nombre de lignes/colonnes.")
             else:
-                if st.button("Lancer les deux prédictions", type="primary", use_container_width=True):
+                if st.button("Lancer les prédictions pour toutes les photos", type="primary", use_container_width=True):
                     try:
-                        with st.spinner("Analyse des deux parties par le CNN..."):
+                        with st.spinner(f"Analyse des {len(tiles)} photos par le CNN..."):
                             model = load_model()
                             if model is None:
                                 st.error("Modèle introuvable. Vérifie que 'cnn_dermatoscopie (1).keras' est à côté de app.py.")
-                                st.session_state.pop("two_photo_results", None)
+                                st.session_state.pop("grid_photo_results", None)
                             else:
-                                score1 = predict_one(model, first_image)
-                                score2 = predict_one(model, second_image)
-                                st.session_state["two_photo_results"] = {
+                                scores = [predict_one(model, tile) for tile in tiles]
+                                st.session_state["grid_photo_results"] = {
                                     "signature": signature,
-                                    "score1": score1,
-                                    "score2": score2
+                                    "scores": scores
                                 }
                     except Exception as error:
                         st.error("Une erreur est survenue pendant les prédictions.")
                         st.code(str(error))
 
-                results = st.session_state.get("two_photo_results")
+                results = st.session_state.get("grid_photo_results")
                 if results and results.get("signature") == signature:
                     st.markdown("---")
                     st.markdown('<div class="section-kicker">RÉSULTATS INDÉPENDANTS</div>', unsafe_allow_html=True)
-                    r1, r2 = st.columns(2, gap="large")
-                    with r1:
-                        show_prediction("RÉSULTAT — PHOTO 1", first_image, results["score1"])
-                    with r2:
-                        show_prediction("RÉSULTAT — PHOTO 2", second_image, results["score2"])
+                    st.write("Chaque photo a été traitée séparément par le même modèle.")
 
-                    st.success("Les deux parties ont été envoyées séparément au modèle.")
+                    result_cols = st.columns(min(cols, 3), gap="medium")
+                    for index, (tile, score) in enumerate(zip(tiles, results["scores"])):
+                        with result_cols[index % len(result_cols)]:
+                            predicted_class = 1 if score >= THRESHOLD else 0
+                            st.markdown('<div class="result-card">', unsafe_allow_html=True)
+                            st.image(tile, caption=f"Photo {index + 1}", use_container_width=True)
+                            st.metric("Score de sortie", f"{score * 100:.2f} %")
+                            st.metric("Classe prédite", f"Classe {predicted_class}")
+                            if predicted_class == 1:
+                                st.warning("Classe 1 · MEL / BCC / AKIEC")
+                            else:
+                                st.success("Classe 0 · NV / BKL / DF / VASC")
+                            st.markdown('</div>', unsafe_allow_html=True)
+
+                    # Tableau récapitulatif facile à consulter.
+                    st.markdown("#### Récapitulatif")
+                    summary_rows = []
+                    for index, score in enumerate(results["scores"]):
+                        pred = 1 if score >= THRESHOLD else 0
+                        summary_rows.append({
+                            "Photo": index + 1,
+                            "Score du modèle": f"{score * 100:.2f} %",
+                            "Classe prédite": f"Classe {pred}"
+                        })
+                    st.dataframe(summary_rows, use_container_width=True, hide_index=True)
+                    st.success(f"Les {len(tiles)} photos ont été envoyées séparément au modèle.")
         except Exception as error:
             st.error("Impossible de lire ou de découper cette image.")
             st.code(str(error))
 
     st.info(
-        "Important : le découpage suppose que les deux photos occupent chacune environ la moitié de l'image. "
-        "Si une photo contient une grande marge, du texte ou les deux lésions ensemble, le résultat peut être peu fiable."
+        "Le découpage suppose une grille régulière : toutes les cases ont la même taille, "
+        "sans marges, séparations épaisses ni légendes intégrées. Si ton montage contient des espaces "
+        "ou des photos de tailles différentes, l'aperçu peut couper les photos au mauvais endroit."
     )
     st.warning(
         "Prototype académique uniquement. Le CNN renvoie une classe binaire par photo : "
         "classe 0 (NV, BKL, DF, VASC) ou classe 1 (MEL, BCC, AKIEC). "
-        "Il ne reconnaît pas séparément chaque catégorie et ne fournit pas de diagnostic médical."
+        "Le score n'est pas une probabilité médicale validée et le résultat ne constitue pas un diagnostic."
     )
 
 # ------------------------- PIED DE PAGE -------------------------
