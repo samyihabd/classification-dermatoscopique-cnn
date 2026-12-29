@@ -211,7 +211,61 @@ def class_text(score):
     return 1 if score >= THRESHOLD else 0
 
 
-PAGES = ["Accueil", "Présentation du CNN", "Résultats expérimentaux", "Tester plusieurs photos"]
+# ---------- Thème animé et guide des lésions ----------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded');
+.ms{font-family:'Material Symbols Rounded';font-style:normal;line-height:1;display:inline-block}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes flow{50%{background-position:100% 50%}}
+@keyframes float{50%{transform:translateY(-6px)}}
+@keyframes fill{from{width:0}}
+.hero,.panel,.lesion,.stat-card,[data-testid="stMetric"],[data-testid="stImage"]{animation:rise .55s cubic-bezier(.2,.7,.2,1) backwards}
+.hero{background:linear-gradient(120deg,#142b43,#123b4b,#17616a,#1b2f5a);background-size:300% 300%;animation:rise .6s backwards,flow 12s ease infinite}
+.panel,.lesion,.stat-card{transition:transform .25s,border-color .25s,box-shadow .25s}
+.panel:hover,.lesion:hover,.stat-card:hover{transform:translateY(-4px);border-color:rgba(84,224,208,.6);box-shadow:0 14px 32px rgba(0,0,0,.35)}
+.stButton>button{transition:transform .2s,box-shadow .2s!important}
+.stButton>button:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(84,224,208,.25)}
+.stButton>button:active{transform:scale(.98)}
+[data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:transparent!important;border-color:var(--line)!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:12px 0 20px}
+.lesion{background:linear-gradient(145deg,#142a42,#102237);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:16px;padding:18px}
+.lesion>.ms{color:var(--c);font-size:2.1rem;animation:float 4s ease-in-out infinite}
+.lesion h4{margin:6px 0}
+.badge{color:var(--c);border:1px solid var(--c);border-radius:99px;padding:3px 10px;font-size:.72rem;font-weight:700}
+.gauge{position:relative;height:10px;border-radius:99px;background:#07111f;margin:8px 0 4px}
+.gauge i{display:block;height:100%;border-radius:99px;background:var(--c);width:var(--w);animation:fill 1.2s ease}
+.gauge b{position:absolute;left:40%;top:-3px;width:2px;height:16px;background:#fff}
+@media (prefers-reduced-motion:reduce){.hero,.panel,.lesion,.lesion>.ms,.stat-card,.gauge i,.stButton>button,[data-testid="stMetric"],[data-testid="stImage"]{animation:none!important;transition:none!important}}
+</style>
+""", unsafe_allow_html=True)
+
+LESIONS = [
+    ("NV", 0, "circle", "Nævus mélanocytaire", "Bénin", "Le « grain de beauté » : un amas de mélanocytes, généralement régulier. Tout changement récent justifie un avis médical."),
+    ("BKL", 0, "layers", "Kératose bénigne", "Bénin", "Kératose séborrhéique, lentigo solaire ou kératose lichénoïde. Son aspect peut parfois imiter un mélanome."),
+    ("DF", 0, "adjust", "Dermatofibrome", "Bénin", "Petit nodule ferme, souvent brunâtre et situé sur les jambes."),
+    ("VASC", 0, "water_drop", "Lésion vasculaire", "Généralement bénin", "Angiomes, angiokératomes, granulomes pyogéniques ou petites hémorragies, rouges à violacés."),
+    ("MEL", 1, "emergency", "Mélanome", "Cancer", "Cancer des mélanocytes, le plus grave de cette liste car il peut métastaser. Un dépistage précoce est essentiel."),
+    ("BCC", 1, "warning", "Carcinome basocellulaire", "Cancer", "Cancer cutané très fréquent, à évolution lente. Il métastase rarement mais détruit les tissus voisins s'il n'est pas traité."),
+    ("AKIEC", 1, "sunny", "Kératose actinique et maladie de Bowen", "Précancéreux ou in situ", "Plaques rugueuses liées au soleil. La kératose actinique est précancéreuse ; la maladie de Bowen est un carcinome limité à l'épiderme."),
+]
+
+
+def icon(name):
+    return f'<span class="ms">{name}</span>'
+
+
+def lesion_cards(classe):
+    color = "#ff9b85" if classe else "#54e0d0"
+    group = [item for item in LESIONS if item[1] == classe]
+    cards = "".join(
+        f'<div class="lesion" style="--c:{color};animation-delay:{i*90}ms">{icon(ic)}<h4>{code} · {name}</h4><span class="badge">{nature}</span><p>{text}</p></div>'
+        for i, (code, _, ic, name, nature, text) in enumerate(group))
+    st.markdown(f'<div class="grid">{cards}</div>', unsafe_allow_html=True)
+
+
+PAGES = ["Accueil", "Guide des lésions", "Présentation du CNN", "Résultats expérimentaux", "Tester plusieurs photos"]
+ICONS = dict(zip(PAGES, [":material/home:", ":material/menu_book:", ":material/neurology:", ":material/monitoring:", ":material/biotech:"]))
 if "page" not in st.session_state:
     st.session_state.page = "Accueil"
 
@@ -220,7 +274,7 @@ with st.sidebar:
     st.markdown('<div class="nav-label">ESPACE DE TRAVAIL</div>', unsafe_allow_html=True)
     for page in PAGES:
         active = st.session_state.page == page
-        if st.button(("● " if active else "○ ") + page, key="nav_" + page, use_container_width=True):
+        if st.button(page, key="nav_" + page, icon=ICONS[page], type="primary" if active else "secondary", use_container_width=True):
             st.session_state.page = page
             st.rerun()
     st.markdown("---")
@@ -250,7 +304,23 @@ if st.session_state.page == "Accueil":
     cols = st.columns(3)
     for col, value, label in zip(cols, ["10 015", "07", "CNN"], ["Images du dataset original", "Catégories originales", "Modèle de Deep Learning"]):
         col.markdown(f'<div class="stat-card"><div class="stat-value">{value}</div><div class="stat-label">{label}</div></div>', unsafe_allow_html=True)
+    steps_home = [("upload_file", "1. Importer", "Une photo seule ou un montage."),
+                  ("crop", "2. Détecter", "Les photos clairement séparées sont découpées."),
+                  ("analytics", "3. Classer", "Le CNN évalue chaque photo.")]
+    st.markdown('<div class="grid">' + "".join(
+        f'<div class="lesion" style="--c:#6da8ff;animation-delay:{i*120}ms">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>'
+        for i, (ic, t, d) in enumerate(steps_home)) + '</div>', unsafe_allow_html=True)
     st.info("Projet académique uniquement : les prédictions ne constituent pas un diagnostic médical.")
+
+elif st.session_state.page == "Guide des lésions":
+    section_header("COMPRENDRE LES CLASSES", "Guide des lésions", "Les sept catégories de HAM10000, regroupées en deux classes.")
+    tab0, tab1 = st.tabs([":material/check_circle: Classe 0 · NV, BKL, DF, VASC", ":material/warning: Classe 1 · MEL, BCC, AKIEC"])
+    with tab0:
+        lesion_cards(0)
+    with tab1:
+        lesion_cards(1)
+    st.markdown('<div class="panel panel-accent"><h3>Signes à surveiller (ABCDE)</h3><p><b>A</b>symétrie, <b>B</b>ords irréguliers, <b>C</b>ouleur non homogène, <b>D</b>iamètre de plus de 6 mm, <b>E</b>volution. Une plaie qui saigne ou ne cicatrise pas doit aussi être examinée.</p></div>', unsafe_allow_html=True)
+    st.warning("Le modèle prédit seulement la classe 0 ou 1, jamais la lésion précise. En cas de doute, consultez un dermatologue, quel que soit le résultat.")
 
 elif st.session_state.page == "Présentation du CNN":
     section_header("MODÈLE & MÉTHODOLOGIE", "Architecture du CNN", "Le réseau apprend des caractéristiques visuelles à partir des images.")
@@ -279,7 +349,7 @@ elif st.session_state.page == "Résultats expérimentaux":
     | Classe 0 | **592** | 89 |
     | Classe 1 | 82 | **90** |
     """)
-    st.warning("Ces résultats sont expérimentaux et ne démontrent pas une aptitude au diagnostic médical.")
+    st.warning("Ces résultats sont expérimentaux et ne démontrent pas une aptitude au diagnostic médical. Sur ce test, 82 lésions de classe 1 sur 172 n'ont pas été détectées.")
 
 elif st.session_state.page == "Tester plusieurs photos":
     section_header(
@@ -320,7 +390,7 @@ elif st.session_state.page == "Tester plusieurs photos":
                         st.image(crop, caption=f"Zone {i+1}", use_container_width=True)
 
             st.caption("Vérifie visuellement que chaque zone correspond à une photo entière avant de lancer le classement.")
-            if st.button("Classer automatiquement toutes les photos", type="primary", use_container_width=True):
+            if st.button("Classer automatiquement toutes les photos", type="primary", icon=":material/play_circle:", use_container_width=True):
                 try:
                     model = load_model()
                     if model is None:
@@ -348,15 +418,18 @@ elif st.session_state.page == "Tester plusieurs photos":
                 result_cols = st.columns(min(3, len(detected)), gap="medium")
                 for i, (crop, score, predicted) in enumerate(zip(detected, scores, classes)):
                     with result_cols[i % len(result_cols)]:
-                        st.markdown('<div class="result-card">', unsafe_allow_html=True)
-                        st.image(crop, caption=f"Photo {i+1}", use_container_width=True)
-                        st.metric("Score brut du modèle", f"{score*100:.2f} %")
-                        st.metric("Classe prédite", f"Classe {predicted}")
-                        if predicted == 1:
-                            st.warning("MEL / BCC / AKIEC")
-                        else:
-                            st.success("NV / BKL / DF / VASC")
-                        st.markdown('</div>', unsafe_allow_html=True)
+                        with st.container(border=True):
+                            st.image(crop, caption=f"Photo {i+1}", use_container_width=True)
+                            st.metric("Score brut du modèle", f"{score*100:.2f} %")
+                            color = "#ff9b85" if predicted else "#54e0d0"
+                            st.markdown(f'<div class="gauge" style="--c:{color};--w:{score*100:.1f}%"><i></i><b></b></div>', unsafe_allow_html=True)
+                            st.caption("Repère blanc : seuil de 40 %")
+                            st.metric("Classe prédite", f"Classe {predicted}")
+                            if predicted == 1:
+                                st.warning("MEL / BCC / AKIEC : à faire examiner par un dermatologue.", icon=":material/warning:")
+                            else:
+                                st.success("NV / BKL / DF / VASC", icon=":material/check_circle:")
+                                st.caption("Ne garantit pas que la lésion est bénigne.")
                 summary = pd.DataFrame([
                     {"Photo": i+1, "Score brut du modèle": f"{score*100:.2f} %",
                      "Classe prédite": f"Classe {predicted}"}
@@ -364,6 +437,9 @@ elif st.session_state.page == "Tester plusieurs photos":
                 ])
                 st.markdown("#### Tableau récapitulatif")
                 st.dataframe(summary, use_container_width=True, hide_index=True)
+                with st.expander("Que signifient ces classes ?", icon=":material/menu_book:"):
+                    for c in sorted(set(classes)):
+                        lesion_cards(c)
         except Exception as error:
             st.error("Impossible de lire cette image.")
             st.code(str(error))
