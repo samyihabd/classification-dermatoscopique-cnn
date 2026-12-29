@@ -113,14 +113,25 @@ def _find_separator_bands(rgb, axis):
 
     if axis == 0:
         edge_rate = np.mean(edges > 0, axis=1)
+        # np.diff réduit la dimension de 1 ; on complète le profil
+        # pour obtenir exactement une valeur par ligne de l'image.
         variation = np.mean(np.abs(np.diff(gray.astype(np.float32), axis=0)), axis=1)
+        if len(variation) == 0:
+            variation = np.zeros(h, dtype=np.float32)
+        else:
+            variation = np.pad(variation, (0, max(0, h - len(variation))), mode="edge")[:h]
         length = h
         min_band = max(3, int(h * 0.004))
         min_segment = int(h * 0.10)
         cross = w
     else:
         edge_rate = np.mean(edges > 0, axis=0)
+        # Même correction pour le profil des colonnes.
         variation = np.mean(np.abs(np.diff(gray.astype(np.float32), axis=1)), axis=0)
+        if len(variation) == 0:
+            variation = np.zeros(w, dtype=np.float32)
+        else:
+            variation = np.pad(variation, (0, max(0, w - len(variation))), mode="edge")[:w]
         length = w
         min_band = max(3, int(w * 0.004))
         min_segment = int(w * 0.10)
