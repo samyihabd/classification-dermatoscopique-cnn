@@ -291,4 +291,3 @@ de diagnostiquer une maladie. Toute question de santé doit
 """)
 
 st.caption("DermaAI — Projet académique de Deep Learning")
-```
