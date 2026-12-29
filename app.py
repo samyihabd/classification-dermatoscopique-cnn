@@ -1,6 +1,7 @@
 import streamlit as st
 import tensorflow as tf
 import numpy as np
+import hashlib
 from PIL import Image
 from pathlib import Path
 
@@ -485,9 +486,15 @@ elif st.session_state.page == "Résultats expérimentaux":
 
 # ------------------------- TEST IMAGE -------------------------
 elif st.session_state.page == "Tester une image":
-    section_header("ESPACE DE TEST", "Tester une image",
-                   "Cette interface illustre le fonctionnement du modèle entraîné sur une image importée.")
-    show_visual("Tester une image", "Illustration — imagerie dermatoscopique et intelligence artificielle")
+    section_header(
+        "ESPACE DE TEST",
+        "Tester une image",
+        "Importe une image pour afficher le score, la classe prédite et les catégories regroupées dans cette classe."
+    )
+    show_visual(
+        "Tester une image",
+        "Illustration — imagerie dermatoscopique et intelligence artificielle"
+    )
 
     st.markdown("""
     <div class="panel panel-accent">
@@ -497,39 +504,124 @@ elif st.session_state.page == "Tester une image":
     </div>
     """, unsafe_allow_html=True)
 
-    uploaded_file = st.file_uploader("Choisir une image", type=["jpg", "jpeg", "png"])
+    uploaded_file = st.file_uploader(
+        "Choisir une image",
+        type=["jpg", "jpeg", "png"],
+        key="dermaai_image_upload"
+    )
 
     if uploaded_file is not None:
+        image_bytes = uploaded_file.getvalue()
+        image_signature = hashlib.md5(image_bytes).hexdigest()
+
+        # Supprime l'ancien résultat si l'utilisateur choisit une autre image.
+        previous_signature = st.session_state.get("dermaai_result_signature")
+        if previous_signature != image_signature:
+            st.session_state.pop("dermaai_prediction", None)
+            st.session_state.pop("dermaai_result_signature", None)
+
         image = Image.open(uploaded_file).convert("RGB")
-        preview_col, result_col = st.columns([1, 1], gap="large")
+        preview_col, action_col = st.columns([1, 1], gap="large")
+
         with preview_col:
             st.image(image, caption="Image importée", use_container_width=True)
-        with result_col:
-            st.markdown('<div class="panel"><div class="section-kicker">ÉTAPE SUIVANTE</div><h3>Prédiction expérimentale</h3><p>Le modèle renvoie un score de sortie puis une classe selon le seuil configuré.</p></div>', unsafe_allow_html=True)
-            if st.button("Lancer la prédiction", type="primary", use_container_width=True):
+
+        with action_col:
+            st.markdown("""
+            <div class="panel">
+              <div class="section-kicker">ANALYSE DU MODÈLE</div>
+              <h3>Prédiction expérimentale</h3>
+              <p>Le modèle calcule un score de sortie. Le seuil configuré détermine ensuite la classe affichée.</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+            run_prediction = st.button(
+                "Lancer la prédiction",
+                type="primary",
+                use_container_width=True
+            )
+
+            if run_prediction:
                 try:
                     with st.spinner("Exécution du modèle..."):
                         model = load_model()
+
                         if model is None:
-                            st.error("Modèle introuvable. Vérifie le nom du fichier cnn_dermatoscopie (1).keras à côté de app.py.")
+                            st.error(
+                                "Modèle introuvable. Vérifie que "
+                                "'cnn_dermatoscopie (1).keras' est à côté de app.py."
+                            )
+                            st.session_state.pop("dermaai_prediction", None)
+                            st.session_state.pop("dermaai_result_signature", None)
                         else:
                             resized = image.resize(IMAGE_SIZE)
                             array = np.asarray(resized, dtype=np.float32) / 255.0
                             array = np.expand_dims(array, axis=0)
-                            prediction = float(model.predict(array, verbose=0).reshape(-1)[0])
+                            prediction = float(
+                                model.predict(array, verbose=0).reshape(-1)[0]
+                            )
 
-                            st.markdown("---")
-                            st.metric("Score de sortie du modèle", f"{prediction * 100:.2f} %")
-                            if prediction >= THRESHOLD:
-                                st.warning("Classe prédite : classe 1")
-                            else:
-                                st.success("Classe prédite : classe 0")
-                            st.caption(f"Seuil expérimental utilisé : {THRESHOLD:.2f}")
+                            st.session_state["dermaai_prediction"] = prediction
+                            st.session_state["dermaai_result_signature"] = image_signature
+
                 except Exception as error:
                     st.error("Une erreur est survenue pendant la prédiction.")
                     st.code(str(error))
 
-    st.info("Prototype académique uniquement : le score du modèle n'est pas une probabilité médicale validée et la prédiction ne constitue pas un diagnostic.")
+        # Résultat affiché en pleine largeur et conservé après le rerun Streamlit.
+        if (
+            st.session_state.get("dermaai_result_signature") == image_signature
+            and "dermaai_prediction" in st.session_state
+        ):
+            prediction = st.session_state["dermaai_prediction"]
+
+            st.markdown("---")
+            st.markdown('<div class="section-kicker">RÉSULTAT DU MODÈLE</div>', unsafe_allow_html=True)
+            st.subheader("Prédiction expérimentale")
+
+            score_col, class_col, threshold_col = st.columns(3, gap="medium")
+            with score_col:
+                st.metric(
+                    "Score de sortie du modèle",
+                    f"{prediction * 100:.2f} %"
+                )
+            with class_col:
+                predicted_class = 1 if prediction >= THRESHOLD else 0
+                st.metric("Classe prédite", f"Classe {predicted_class}")
+            with threshold_col:
+                st.metric("Seuil expérimental", f"{THRESHOLD:.2f}")
+
+            if predicted_class == 1:
+                st.warning("Classe prédite : classe 1")
+                st.markdown("""
+                <div class="panel">
+                  <div class="section-kicker">CATÉGORIES ASSOCIÉES — CLASSE 1</div>
+                  <p><b style="color:#f3f7fc">MEL</b> — mélanome</p>
+                  <p><b style="color:#f3f7fc">BCC</b> — carcinome basocellulaire</p>
+                  <p style="margin-bottom:0"><b style="color:#f3f7fc">AKIEC</b> — kératoses actiniques et carcinomes intraépidermiques</p>
+                </div>
+                """, unsafe_allow_html=True)
+            else:
+                st.success("Classe prédite : classe 0")
+                st.markdown("""
+                <div class="panel">
+                  <div class="section-kicker">CATÉGORIES ASSOCIÉES — CLASSE 0</div>
+                  <p><b style="color:#f3f7fc">NV</b> — nævus mélanocytaires</p>
+                  <p><b style="color:#f3f7fc">BKL</b> — lésions kératosiques bénignes</p>
+                  <p><b style="color:#f3f7fc">DF</b> — dermatofibrome</p>
+                  <p style="margin-bottom:0"><b style="color:#f3f7fc">VASC</b> — lésions vasculaires</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            st.caption(
+                f"Seuil expérimental utilisé : {THRESHOLD:.2f}. "
+                "Les catégories indiquent uniquement le regroupement défini pour ce projet."
+            )
+
+    st.info(
+        "Prototype académique uniquement : le score du modèle n'est pas une "
+        "probabilité médicale validée et la prédiction ne constitue pas un diagnostic."
+    )
 
 # ------------------------- FOOTER -------------------------
 st.markdown("---")
