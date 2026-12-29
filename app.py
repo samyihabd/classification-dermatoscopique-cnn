@@ -10,9 +10,10 @@ from pathlib import Path
 # ==================================================
 
 st.set_page_config(
-    page_title="DermaAI Premium",
+    page_title="DermaAI | Medical AI",
     page_icon="🔬",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 MODEL_PATH = Path(__file__).parent / "cnn_dermatoscopie (1).keras"
@@ -20,72 +21,141 @@ IMAGE_SIZE = (128, 128)
 THRESHOLD = 0.40
 
 # ==================================================
-# 2. STYLE
+# 2. DESIGN DARK TURQUOISE
 # ==================================================
 
 st.markdown("""
 <style>
+
+/* Fond général */
 .stApp {
-    background: linear-gradient(135deg, #071526, #102b43);
-    color: white;
+    background: #081522;
+    color: #EAF7FA;
 }
 
+/* Barre latérale */
 [data-testid="stSidebar"] {
-    background-color: #0b1d30;
+    background: #0D2030;
+    border-right: 1px solid #173D4A;
 }
 
-h1, h2, h3, p, label {
-    color: #f2f8ff;
+/* Titres */
+h1, h2, h3 {
+    color: #F1FAFC !important;
+    font-weight: 700;
 }
 
+p, label, li {
+    color: #B9CED7;
+}
+
+/* Bannière */
 .hero {
-    padding: 35px;
-    border-radius: 18px;
-    background: linear-gradient(120deg, #123b59, #087e8b);
+    background: linear-gradient(120deg, #103A49, #087F83);
+    border: 1px solid #1B8D91;
+    border-radius: 22px;
+    padding: 45px 25px;
     text-align: center;
-    margin-bottom: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 10px 35px rgba(0, 220, 200, 0.10);
 }
 
 .hero h1 {
-    font-size: 48px;
-    color: white;
+    font-size: 50px;
+    color: #FFFFFF !important;
 }
 
 .hero p {
-    font-size: 19px;
-    color: white;
+    color: #D8FFFF !important;
+    font-size: 18px;
 }
 
+/* Cartes */
 .metric-card {
-    background: #12324b;
-    padding: 22px;
-    border-radius: 15px;
+    background: linear-gradient(145deg, #102A3B, #123749);
+    border: 1px solid #205365;
+    border-radius: 18px;
+    padding: 24px;
     text-align: center;
-    border: 1px solid #1e6077;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.15);
 }
 
 .metric-card h2 {
-    color: #45d6d0;
-    font-size: 30px;
+    color: #35D8CC !important;
+    font-size: 34px;
 }
 
 .metric-card p {
-    color: white;
+    color: #B9D3DD !important;
 }
 
+/* Métriques Streamlit */
+[data-testid="stMetric"] {
+    background: #102A3B;
+    border: 1px solid #205365;
+    border-radius: 16px;
+    padding: 18px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #B9CED7 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #35D8CC !important;
+}
+
+/* Boutons */
 .stButton > button {
     width: 100%;
-    border-radius: 10px;
-    border: 1px solid #32c9c3;
-    background-color: #123b59;
+    background: #0F9F9A;
     color: white;
-    padding: 10px;
+    border: 1px solid #25CFC4;
+    border-radius: 12px;
+    padding: 11px;
+    font-weight: 600;
+    transition: 0.2s;
 }
 
 .stButton > button:hover {
-    background-color: #087e8b;
-    color: white;
+    background: #16BEB4;
+    color: #FFFFFF;
+    border-color: #6AEDE3;
 }
+
+/* Champs de formulaire */
+[data-testid="stFileUploader"] {
+    background: #102A3B;
+    border: 1px dashed #278E91;
+    border-radius: 15px;
+    padding: 15px;
+}
+
+/* Barre de progression */
+.stProgress > div > div > div {
+    background-color: #26CFC2;
+}
+
+/* Séparateurs */
+hr {
+    border-color: #244553;
+}
+
+/* Alertes */
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+/* Tableaux */
+[data-testid="stTable"], [data-testid="stDataFrame"] {
+    background: #102A3B;
+}
+
+/* Pied de page */
+footer {
+    visibility: hidden;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -104,7 +174,7 @@ def load_model():
     )
 
 # ==================================================
-# 4. MENU DE NAVIGATION
+# 4. NAVIGATION
 # ==================================================
 
 if "page" not in st.session_state:
@@ -113,7 +183,7 @@ if "page" not in st.session_state:
 with st.sidebar:
 
     st.markdown("# 🔬 DermaAI")
-    st.markdown("### PREMIUM MEDICAL AI")
+    st.markdown("**MEDICAL ARTIFICIAL INTELLIGENCE**")
 
     st.divider()
     st.markdown("### Navigation")
@@ -131,12 +201,17 @@ with st.sidebar:
             st.rerun()
 
     st.divider()
+
+    st.markdown("#### INFORMATIONS")
     st.caption("Dataset : HAM10000")
-    st.caption("Deep Learning : CNN")
+    st.caption("Architecture : CNN")
     st.caption("Classification : Binaire")
 
+    st.markdown("---")
+    st.caption("DermaAI Premium • 2026")
+
 # ==================================================
-# 5. PAGE ACCUEIL
+# 5. ACCUEIL
 # ==================================================
 
 if st.session_state.page == "Accueil":
@@ -145,16 +220,16 @@ if st.session_state.page == "Accueil":
     <div class="hero">
         <h1>🔬 DermaAI</h1>
         <p>Intelligence artificielle et dermatoscopie</p>
-        <p>Classification binaire avec les réseaux de neurones convolutifs</p>
+        <p>Deep Learning • Convolutional Neural Networks</p>
     </div>
     """, unsafe_allow_html=True)
 
     st.title("Bienvenue sur DermaAI")
 
     st.write("""
-    DermaAI est un projet académique qui utilise le Deep Learning
-    et les réseaux de neurones convolutifs (CNN) pour étudier
-    la classification binaire des images dermatoscopiques.
+    DermaAI est une plateforme académique consacrée à
+    l'étude de la classification binaire d'images dermatoscopiques
+    à l'aide des réseaux de neurones convolutifs.
     """)
 
     col1, col2, col3 = st.columns(3)
@@ -163,7 +238,7 @@ if st.session_state.page == "Accueil":
         st.markdown("""
         <div class="metric-card">
             <h2>10 015</h2>
-            <p>Images dans le dataset original</p>
+            <p>Images du dataset original</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -179,60 +254,78 @@ if st.session_state.page == "Accueil":
         st.markdown("""
         <div class="metric-card">
             <h2>CNN</h2>
-            <p>Modèle de Deep Learning</p>
+            <p>Deep Learning</p>
         </div>
         """, unsafe_allow_html=True)
 
-    st.info("""
-    Projet académique destiné à l'apprentissage et à la recherche.
-    Il ne remplace pas une évaluation médicale professionnelle.
+    st.divider()
+
+    st.subheader("À propos du projet")
+
+    st.write("""
+    Le projet utilise le dataset HAM10000 pour entraîner
+    un modèle CNN capable de produire une classification
+    expérimentale en deux classes.
     """)
 
+    st.info(
+        "Projet académique : les prédictions ne constituent "
+        "pas un diagnostic médical."
+    )
+
 # ==================================================
-# 6. PAGE PRESENTATION CNN
+# 6. PRESENTATION DU CNN
 # ==================================================
 
 elif st.session_state.page == "Présentation du CNN":
 
-    st.title("🧠 Présentation du CNN")
+    st.title("🧠 Architecture du CNN")
 
     st.write("""
-    Un réseau de neurones convolutif (CNN) est une architecture
-    de Deep Learning particulièrement adaptée à l'analyse des images.
+    Le réseau de neurones convolutif est utilisé pour extraire
+    automatiquement des caractéristiques visuelles des images.
     """)
 
-    st.subheader("Architecture du modèle")
+    st.subheader("Architecture utilisée")
 
-    st.markdown("""
-    1. Couche d'entrée : image RGB de 128 × 128 pixels.
-    2. Convolution 2D : extraction des caractéristiques.
-    3. Batch Normalization : stabilisation de l'apprentissage.
-    4. ReLU : fonction d'activation.
-    5. MaxPooling : réduction des dimensions.
-    6. Global Average Pooling : réduction des caractéristiques.
-    7. Dropout : régularisation.
-    8. Dense : classification.
-    9. Sigmoid : sortie binaire.
-    """)
+    architecture = [
+        "Image d'entrée : 128 × 128 × 3",
+        "Convolution 2D : 32 filtres",
+        "Batch Normalization et ReLU",
+        "MaxPooling",
+        "Convolution 2D : 64 filtres",
+        "Batch Normalization et ReLU",
+        "MaxPooling",
+        "Convolution 2D : 128 filtres",
+        "Global Average Pooling",
+        "Dropout",
+        "Dense 64",
+        "Sortie Sigmoid"
+    ]
 
-    st.subheader("Prétraitement")
+    for i, layer in enumerate(architecture, 1):
+        st.markdown(f"**{i}.** {layer}")
+
+    st.divider()
+
+    st.subheader("Prétraitement des données")
 
     st.markdown("""
     - Redimensionnement en 128 × 128 pixels.
     - Conversion en RGB.
-    - Normalisation des pixels entre 0 et 1.
+    - Normalisation entre 0 et 1.
     - Augmentation des données pendant l'entraînement.
     """)
 
-    st.subheader("Classes étudiées")
+    st.subheader("Classification binaire")
 
     st.markdown("""
-    - Classe 0 : nv, bkl, df, vasc.
-    - Classe 1 : mel, bcc, akiec.
+    - **Classe 0 :** nv, bkl, df, vasc.
+    - **Classe 1 :** mel, bcc, akiec.
     """)
 
 # ==================================================
-# 7. PAGE RESULTATS EXPERIMENTAUX
+# 7. RESULTATS EXPERIMENTAUX
 # ==================================================
 
 elif st.session_state.page == "Résultats expérimentaux":
@@ -240,8 +333,7 @@ elif st.session_state.page == "Résultats expérimentaux":
     st.title("📊 Résultats expérimentaux")
 
     st.write("""
-    Les résultats présentés correspondent aux performances
-    expérimentales obtenues avec le deuxième CNN sur le jeu de test.
+    Performances observées sur le jeu de test du deuxième CNN.
     """)
 
     col1, col2, col3 = st.columns(3)
@@ -257,7 +349,7 @@ elif st.session_state.page == "Résultats expérimentaux":
 
     st.divider()
 
-    st.subheader("Visualisation des performances")
+    st.subheader("Indicateurs de performance")
 
     st.write("Accuracy — 79,95 %")
     st.progress(0.7995)
@@ -280,25 +372,25 @@ elif st.session_state.page == "Résultats expérimentaux":
     """)
 
     st.warning("""
-    Ces résultats sont expérimentaux. Ils ne démontrent pas
-    une capacité de diagnostic médical.
+    Les performances sont expérimentales et ne permettent
+    pas de conclure à une capacité de diagnostic médical.
     """)
 
 # ==================================================
-# 8. PAGE TESTER UNE IMAGE
+# 8. TESTER UNE IMAGE
 # ==================================================
 
 elif st.session_state.page == "Tester une image":
 
-    st.title("🖼️ Tester une image")
+    st.title("🖼️ Analyse expérimentale d'une image")
 
     st.write("""
-    Téléverse une image dermatoscopique pour obtenir
-    une prédiction expérimentale du modèle.
+    Téléverse une image pour obtenir la prédiction expérimentale
+    du modèle CNN.
     """)
 
     uploaded_file = st.file_uploader(
-        "Choisir une image",
+        "Importer une image dermatoscopique",
         type=["jpg", "jpeg", "png"]
     )
 
@@ -308,24 +400,24 @@ elif st.session_state.page == "Tester une image":
 
         st.image(
             image,
-            caption="Image téléversée",
-            width=350
+            caption="Image importée",
+            width=400
         )
 
-        if st.button("Analyser l'image"):
+        if st.button("Lancer l'analyse"):
 
             try:
-                with st.spinner("Analyse en cours..."):
+                with st.spinner("Chargement et analyse du modèle..."):
 
                     model = load_model()
 
                     if model is None:
                         st.error(
-                            "Modèle introuvable. Vérifie le nom "
-                            "du fichier dans GitHub."
+                            "Modèle introuvable. Vérifie le nom du fichier."
                         )
 
                     else:
+
                         resized_image = image.resize(IMAGE_SIZE)
 
                         array = np.array(
@@ -339,19 +431,23 @@ elif st.session_state.page == "Tester une image":
                             model.predict(array, verbose=0)[0][0]
                         )
 
-                        st.subheader("Résultat expérimental")
+                        st.divider()
+                        st.subheader("Résultat de la prédiction")
 
                         st.metric(
-                            "Score prédit",
+                            "Score de sortie du modèle",
                             f"{prediction * 100:.2f} %"
                         )
 
                         if prediction >= THRESHOLD:
+
                             st.warning(
                                 "Le modèle classe cette image "
                                 "dans la classe 1."
                             )
+
                         else:
+
                             st.success(
                                 "Le modèle classe cette image "
                                 "dans la classe 0."
@@ -362,22 +458,25 @@ elif st.session_state.page == "Tester une image":
                         )
 
             except Exception as error:
-                st.error("Une erreur est survenue.")
+
+                st.error("Une erreur est survenue pendant l'analyse.")
                 st.code(str(error))
 
     st.info("""
-    Cette prédiction est uniquement expérimentale.
-    Elle ne constitue pas un diagnostic médical et ne permet
-    pas de déterminer l'état de santé d'une personne.
+    Attention : ce modèle est un prototype académique.
+    Sa prédiction ne constitue pas un diagnostic médical.
     """)
 
 # ==================================================
-# 9. PIED DE PAGE
+# 9. FOOTER
 # ==================================================
 
 st.divider()
 
-st.markdown(
-    "<center>🔬 DermaAI Premium — Projet académique Deep Learning</center>",
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div style="text-align:center; color:#7FA7B5; padding:15px;">
+    🔬 DermaAI Premium — Medical Artificial Intelligence
+    <br>
+    Projet académique de Deep Learning
+</div>
+""", unsafe_allow_html=True)
