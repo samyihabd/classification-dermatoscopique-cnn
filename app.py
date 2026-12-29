@@ -5,9 +5,9 @@ import numpy as np
 from PIL import Image
 from pathlib import Path
 
-# --------------------------------------------------
-# CONFIGURATION
-# --------------------------------------------------
+# ==================================================
+# 1. CONFIGURATION
+# ==================================================
 
 st.set_page_config(
     page_title="DermaAI Premium",
@@ -19,9 +19,9 @@ MODEL_PATH = Path(__file__).parent / "cnn_dermatoscopie (1).keras"
 IMAGE_SIZE = (128, 128)
 THRESHOLD = 0.40
 
-# --------------------------------------------------
-# STYLE
-# --------------------------------------------------
+# ==================================================
+# 2. STYLE
+# ==================================================
 
 st.markdown("""
 <style>
@@ -48,14 +48,15 @@ h1, h2, h3, p, label {
 
 .hero h1 {
     font-size: 48px;
-    margin-bottom: 8px;
+    color: white;
 }
 
 .hero p {
     font-size: 19px;
+    color: white;
 }
 
-.metric {
+.metric-card {
     background: #12324b;
     padding: 22px;
     border-radius: 15px;
@@ -63,13 +64,13 @@ h1, h2, h3, p, label {
     border: 1px solid #1e6077;
 }
 
-.metric h2 {
+.metric-card h2 {
     color: #45d6d0;
     font-size: 30px;
 }
 
-.metric p {
-    font-size: 15px;
+.metric-card p {
+    color: white;
 }
 
 .stButton > button {
@@ -88,18 +89,33 @@ h1, h2, h3, p, label {
 </style>
 """, unsafe_allow_html=True)
 
-# --------------------------------------------------
-# NAVIGATION
-# --------------------------------------------------
+# ==================================================
+# 3. CHARGEMENT DU MODELE
+# ==================================================
+
+@st.cache_resource
+def load_model():
+    if not MODEL_PATH.exists():
+        return None
+
+    return tf.keras.models.load_model(
+        MODEL_PATH,
+        compile=False
+    )
+
+# ==================================================
+# 4. MENU DE NAVIGATION
+# ==================================================
 
 if "page" not in st.session_state:
     st.session_state.page = "Accueil"
 
 with st.sidebar:
+
     st.markdown("# 🔬 DermaAI")
     st.markdown("### PREMIUM MEDICAL AI")
-    st.divider()
 
+    st.divider()
     st.markdown("### Navigation")
 
     pages = [
@@ -110,7 +126,7 @@ with st.sidebar:
     ]
 
     for page in pages:
-        if st.button(page, key="nav_" + page):
+        if st.button(page, key="menu_" + page):
             st.session_state.page = page
             st.rerun()
 
@@ -119,33 +135,33 @@ with st.sidebar:
     st.caption("Deep Learning : CNN")
     st.caption("Classification : Binaire")
 
-# --------------------------------------------------
-# PAGE ACCUEIL
-# --------------------------------------------------
+# ==================================================
+# 5. PAGE ACCUEIL
+# ==================================================
 
 if st.session_state.page == "Accueil":
 
     st.markdown("""
     <div class="hero">
         <h1>🔬 DermaAI</h1>
-        <p>Intelligence artificielle et analyse d'images dermatoscopiques</p>
-        <p>Classification binaire basée sur les réseaux de neurones convolutifs</p>
+        <p>Intelligence artificielle et dermatoscopie</p>
+        <p>Classification binaire avec les réseaux de neurones convolutifs</p>
     </div>
     """, unsafe_allow_html=True)
 
-    st.subheader("Bienvenue sur DermaAI")
+    st.title("Bienvenue sur DermaAI")
 
     st.write("""
-    DermaAI est un projet académique utilisant le Deep Learning
+    DermaAI est un projet académique qui utilise le Deep Learning
     et les réseaux de neurones convolutifs (CNN) pour étudier
-    la classification binaire d'images dermatoscopiques.
+    la classification binaire des images dermatoscopiques.
     """)
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
         st.markdown("""
-        <div class="metric">
+        <div class="metric-card">
             <h2>10 015</h2>
             <p>Images dans le dataset original</p>
         </div>
@@ -153,7 +169,7 @@ if st.session_state.page == "Accueil":
 
     with col2:
         st.markdown("""
-        <div class="metric">
+        <div class="metric-card">
             <h2>7</h2>
             <p>Catégories originales</p>
         </div>
@@ -161,20 +177,20 @@ if st.session_state.page == "Accueil":
 
     with col3:
         st.markdown("""
-        <div class="metric">
+        <div class="metric-card">
             <h2>CNN</h2>
             <p>Modèle de Deep Learning</p>
         </div>
         """, unsafe_allow_html=True)
 
-    st.info(
-        "Ce projet est destiné à l'apprentissage et à la recherche. "
-        "Il ne remplace pas l'avis d'un professionnel de santé."
-    )
+    st.info("""
+    Projet académique destiné à l'apprentissage et à la recherche.
+    Il ne remplace pas une évaluation médicale professionnelle.
+    """)
 
-# --------------------------------------------------
-# PAGE PRESENTATION CNN
-# --------------------------------------------------
+# ==================================================
+# 6. PAGE PRESENTATION CNN
+# ==================================================
 
 elif st.session_state.page == "Présentation du CNN":
 
@@ -182,50 +198,50 @@ elif st.session_state.page == "Présentation du CNN":
 
     st.write("""
     Un réseau de neurones convolutif (CNN) est une architecture
-    de Deep Learning adaptée à l'analyse des images.
+    de Deep Learning particulièrement adaptée à l'analyse des images.
     """)
 
-    st.subheader("Architecture utilisée")
+    st.subheader("Architecture du modèle")
 
     st.markdown("""
-    1. **Couche d'entrée :** image RGB de taille 128 × 128.
-    2. **Convolution 2D :** extraction des caractéristiques.
-    3. **Batch Normalization :** stabilisation de l'apprentissage.
-    4. **ReLU :** fonction d'activation.
-    5. **MaxPooling :** réduction des dimensions.
-    6. **Global Average Pooling :** réduction des caractéristiques.
-    7. **Dropout :** régularisation.
-    8. **Dense :** classification finale.
-    9. **Sigmoid :** prédiction binaire.
+    1. Couche d'entrée : image RGB de 128 × 128 pixels.
+    2. Convolution 2D : extraction des caractéristiques.
+    3. Batch Normalization : stabilisation de l'apprentissage.
+    4. ReLU : fonction d'activation.
+    5. MaxPooling : réduction des dimensions.
+    6. Global Average Pooling : réduction des caractéristiques.
+    7. Dropout : régularisation.
+    8. Dense : classification.
+    9. Sigmoid : sortie binaire.
     """)
 
-    st.subheader("Prétraitement des images")
+    st.subheader("Prétraitement")
 
-    st.write("""
+    st.markdown("""
     - Redimensionnement en 128 × 128 pixels.
-    - Conversion en images RGB.
+    - Conversion en RGB.
     - Normalisation des pixels entre 0 et 1.
     - Augmentation des données pendant l'entraînement.
     """)
 
     st.subheader("Classes étudiées")
 
-    st.write("""
+    st.markdown("""
     - Classe 0 : nv, bkl, df, vasc.
     - Classe 1 : mel, bcc, akiec.
     """)
 
-# --------------------------------------------------
-# PAGE RESULTATS
-# --------------------------------------------------
+# ==================================================
+# 7. PAGE RESULTATS EXPERIMENTAUX
+# ==================================================
 
 elif st.session_state.page == "Résultats expérimentaux":
 
     st.title("📊 Résultats expérimentaux")
 
     st.write("""
-    Les résultats ci-dessous correspondent aux performances
-    expérimentales observées sur le jeu de test du deuxième CNN.
+    Les résultats présentés correspondent aux performances
+    expérimentales obtenues avec le deuxième CNN sur le jeu de test.
     """)
 
     col1, col2, col3 = st.columns(3)
@@ -243,61 +259,34 @@ elif st.session_state.page == "Résultats expérimentaux":
 
     st.subheader("Visualisation des performances")
 
-    st.write("**Accuracy — 79,95 %**")
+    st.write("Accuracy — 79,95 %")
     st.progress(0.7995)
 
-    st.write("**F1-score macro — 0,69**")
+    st.write("F1-score macro — 0,69")
     st.progress(0.69)
 
-    st.write("**Recall classe 1 — 52 %**")
+    st.write("Recall classe 1 — 52 %")
     st.progress(0.52)
 
     st.divider()
 
     st.subheader("Matrice de confusion")
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.markdown("""
-        | | Prédit classe 0 | Prédit classe 1 |
-        |---|---:|---:|
-        | Réel classe 0 | 592 | 89 |
-        | Réel classe 1 | 82 | 90 |
-        """)
-
-    with col2:
-        st.write("""
-        **Interprétation :**
-
-        - 592 exemples de classe 0 correctement classés.
-        - 90 exemples de classe 1 correctement classés.
-        - 89 exemples de classe 0 classés en classe 1.
-        - 82 exemples de classe 1 classés en classe 0.
-        """)
-
-    st.warning("""
-    Ces résultats sont expérimentaux. Les performances ne démontrent
-    pas une capacité de diagnostic médical.
+    st.markdown("""
+    | | Prédit classe 0 | Prédit classe 1 |
+    |:---|---:|---:|
+    | Réel classe 0 | 592 | 89 |
+    | Réel classe 1 | 82 | 90 |
     """)
 
-# --------------------------------------------------
-# CHARGEMENT DU MODELE
-# --------------------------------------------------
+    st.warning("""
+    Ces résultats sont expérimentaux. Ils ne démontrent pas
+    une capacité de diagnostic médical.
+    """)
 
-@st.cache_resource
-def load_model():
-    if not MODEL_PATH.exists():
-        return None
-
-    return tf.keras.models.load_model(
-        MODEL_PATH,
-        compile=False
-    )
-
-# --------------------------------------------------
-# PAGE TESTER UNE IMAGE
-# --------------------------------------------------
+# ==================================================
+# 8. PAGE TESTER UNE IMAGE
+# ==================================================
 
 elif st.session_state.page == "Tester une image":
 
@@ -325,15 +314,15 @@ elif st.session_state.page == "Tester une image":
 
         if st.button("Analyser l'image"):
 
-            with st.spinner("Analyse en cours..."):
+            try:
+                with st.spinner("Analyse en cours..."):
 
-                try:
                     model = load_model()
 
                     if model is None:
                         st.error(
-                            "Modèle introuvable. Vérifie le nom du fichier "
-                            "dans ton dépôt GitHub."
+                            "Modèle introuvable. Vérifie le nom "
+                            "du fichier dans GitHub."
                         )
 
                     else:
@@ -359,32 +348,32 @@ elif st.session_state.page == "Tester une image":
 
                         if prediction >= THRESHOLD:
                             st.warning(
-                                "Le modèle classe cette image dans "
-                                "la classe 1."
+                                "Le modèle classe cette image "
+                                "dans la classe 1."
                             )
                         else:
                             st.success(
-                                "Le modèle classe cette image dans "
-                                "la classe 0."
+                                "Le modèle classe cette image "
+                                "dans la classe 0."
                             )
 
                         st.caption(
-                            f"Seuil expérimental utilisé : {THRESHOLD}"
+                            f"Seuil expérimental : {THRESHOLD}"
                         )
 
-                except Exception as error:
-                    st.error("Une erreur est survenue pendant l'analyse.")
-                    st.code(str(error))
+            except Exception as error:
+                st.error("Une erreur est survenue.")
+                st.code(str(error))
 
     st.info("""
-    **Important :** cette prédiction est uniquement expérimentale.
-    Elle ne constitue pas un diagnostic médical et ne permet pas
-    de déterminer si une personne est malade.
+    Cette prédiction est uniquement expérimentale.
+    Elle ne constitue pas un diagnostic médical et ne permet
+    pas de déterminer l'état de santé d'une personne.
     """)
 
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
+# ==================================================
+# 9. PIED DE PAGE
+# ==================================================
 
 st.divider()
 
