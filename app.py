@@ -244,6 +244,41 @@ hr { border-color: var(--line); }
     color: #819bb2 !important;
 }
 footer { visibility: hidden; }
+
+/* CORRECTION : lisibilité des boutons et du téléversement */
+.stButton > button {
+    color: #FFFFFF !important;
+    background: linear-gradient(110deg, #087F83, #176AA0) !important;
+    border: 1px solid #54E0D0 !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    min-height: 48px !important;
+    opacity: 1 !important;
+}
+.stButton > button p,
+.stButton > button span,
+.stButton > button div {
+    color: #FFFFFF !important;
+}
+.stButton > button:hover {
+    color: #FFFFFF !important;
+    background: linear-gradient(110deg, #12A99F, #2588C5) !important;
+    border-color: #8FFFF0 !important;
+}
+[data-testid="stFileUploader"],
+[data-testid="stFileUploader"] label,
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploaderDropzoneInstructions"],
+[data-testid="stFileUploaderDropzoneInstructions"] span {
+    color: #F3F7FC !important;
+}
+[data-testid="stFileUploader"] button {
+    color: #FFFFFF !important;
+    background: #176A78 !important;
+    border: 1px solid #54E0D0 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
