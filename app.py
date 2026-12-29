@@ -1,16 +1,17 @@
 import streamlit as st
 import tensorflow as tf
 import numpy as np
-import hashlib
+import cv2
+import pandas as pd
 from PIL import Image
 from pathlib import Path
+import hashlib
 
 # =========================================================
-# DERMAAI PREMIUM — classification séparée de plusieurs photos
-# Fichiers attendus à la racine :
-#   app.py
-#   cnn_dermatoscopie (1).keras
-#   Tableau de bord futuriste DermaAI (1).png (facultatif)
+# DERMAAI PREMIUM — détection automatique de photos
+# Le détecteur cherche des zones rectangulaires distinctes.
+# Il peut échouer si les photos se chevauchent, sont sans
+# séparation visible ou si le montage est très complexe.
 # =========================================================
 
 st.set_page_config(
@@ -27,66 +28,50 @@ DASHBOARD_IMAGE_PATH = BASE_DIR / "Tableau de bord futuriste DermaAI (1).png"
 IMAGE_SIZE = (128, 128)
 THRESHOLD = 0.40
 
-# ------------------------- STYLE -------------------------
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
-:root {
-  --bg:#07111f; --surface:#101e31; --line:rgba(133,176,205,.17);
-  --cyan:#54e0d0; --blue:#6da8ff; --text:#f3f7fc; --muted:#a9bbcf;
-}
-html,body,[class*="css"] {font-family:'DM Sans',sans-serif;}
-.stApp {
-  background:radial-gradient(ellipse at 85% 0%,rgba(48,112,190,.18),transparent 34%),
-  radial-gradient(ellipse at 0% 35%,rgba(31,180,166,.10),transparent 30%),#07111f;
-  color:var(--text);
-}
-[data-testid="stHeader"]{background:rgba(7,17,31,.78);}
-[data-testid="stMainBlockContainer"]{max-width:1440px;padding-top:2rem;padding-bottom:2rem;}
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#101e31,#0b1728);border-right:1px solid var(--line);}
-h1,h2,h3,h4{color:var(--text)!important;font-family:'Manrope',sans-serif!important;letter-spacing:-.03em;}
-p,li,label,.stMarkdown{color:var(--muted);}
-.hero{padding:38px;border:1px solid rgba(84,224,208,.25);border-radius:25px;
-background:radial-gradient(circle at 88% 20%,rgba(109,168,255,.24),transparent 28%),
-linear-gradient(115deg,#142b43,#123b4b 55%,#124a50);margin-bottom:25px;}
-.hero h1{color:white!important;font-size:clamp(2.8rem,6vw,4.5rem)!important;margin:0;}
-.eyebrow,.section-kicker{color:var(--cyan);font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;}
-.panel,.result-card{background:linear-gradient(145deg,rgba(20,38,59,.97),rgba(14,31,49,.97));
-border:1px solid var(--line);border-radius:19px;padding:22px;margin-bottom:12px;}
-.panel-accent{border-left:3px solid var(--cyan);}
-.stat-card{background:linear-gradient(145deg,#142a42,#102237);border:1px solid rgba(109,168,255,.19);
-border-radius:17px;padding:20px;min-height:110px;}
-.stat-value{color:var(--cyan);font:800 1.8rem 'Manrope',sans-serif;}
-.stat-label{color:#b5c7d9;font-size:.88rem;margin-top:5px;}
-.tag{display:inline-block;color:#9cf4e9;background:rgba(84,224,208,.09);border:1px solid rgba(84,224,208,.2);
-border-radius:999px;padding:6px 11px;font-size:.75rem;font-weight:700;margin:4px;}
-.sidebar-logo{background:linear-gradient(135deg,#18344e,#123b48);border:1px solid rgba(84,224,208,.24);
-border-radius:17px;padding:17px;margin:4px 0 20px;}
-.brand{color:white;font:800 1.6rem 'Manrope',sans-serif;}
-.sub{color:#83e8df;font-size:.62rem;letter-spacing:.13em;font-weight:800;}
-.nav-label{color:#7894ad;font-size:.67rem;font-weight:800;letter-spacing:.16em;margin:12px 0 8px 5px;}
-.stButton>button{color:white!important;background:linear-gradient(110deg,#087f83,#176aa0)!important;
-border:1px solid #54e0d0!important;border-radius:12px!important;font-weight:800!important;min-height:46px;}
-.stButton>button:hover{background:linear-gradient(110deg,#12a99f,#2588c5)!important;}
-[data-testid="stFileUploader"]{background:rgba(18,36,56,.8);border:1px dashed rgba(84,224,208,.48);border-radius:17px;padding:12px;}
-[data-testid="stFileUploader"],[data-testid="stFileUploader"] label,
-[data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,
-[data-testid="stFileUploaderDropzoneInstructions"] span{color:#f3f7fc!important;}
-[data-testid="stFileUploader"] button{color:white!important;background:#176a78!important;border:1px solid #54e0d0!important;}
-[data-testid="stMetric"]{background:linear-gradient(145deg,#142a42,#102237);border:1px solid var(--line);border-radius:15px;padding:15px;}
-[data-testid="stMetricLabel"]{color:#afc1d3!important;}
-[data-testid="stMetricValue"]{color:var(--cyan)!important;}
-.caption-note,[data-testid="stCaptionContainer"]{color:#819bb2!important;}
-hr{border-color:var(--line);} footer{visibility:hidden;}
+:root{--bg:#07111f;--surface:#101e31;--line:rgba(133,176,205,.17);--cyan:#54e0d0;--blue:#6da8ff;--text:#f3f7fc;--muted:#a9bbcf}
+html,body,[class*="css"]{font-family:'DM Sans',sans-serif}
+.stApp{background:radial-gradient(ellipse at 85% 0%,rgba(48,112,190,.18),transparent 34%),radial-gradient(ellipse at 0% 35%,rgba(31,180,166,.10),transparent 30%),#07111f;color:var(--text)}
+[data-testid="stHeader"]{background:rgba(7,17,31,.78)}
+[data-testid="stMainBlockContainer"]{max-width:1440px;padding-top:2rem;padding-bottom:2rem}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#101e31,#0b1728);border-right:1px solid var(--line)}
+h1,h2,h3,h4{color:var(--text)!important;font-family:'Manrope',sans-serif!important;letter-spacing:-.03em}
+p,li,label,.stMarkdown{color:var(--muted)}
+.hero{padding:38px;border:1px solid rgba(84,224,208,.25);border-radius:25px;background:radial-gradient(circle at 88% 20%,rgba(109,168,255,.24),transparent 28%),linear-gradient(115deg,#142b43,#123b4b 55%,#124a50);margin-bottom:25px}
+.hero h1{color:white!important;font-size:clamp(2.8rem,6vw,4.5rem)!important;margin:0}
+.eyebrow,.section-kicker{color:var(--cyan);font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.panel,.result-card{background:linear-gradient(145deg,rgba(20,38,59,.97),rgba(14,31,49,.97));border:1px solid var(--line);border-radius:19px;padding:22px;margin-bottom:12px}
+.panel-accent{border-left:3px solid var(--cyan)}
+.stat-card{background:linear-gradient(145deg,#142a42,#102237);border:1px solid rgba(109,168,255,.19);border-radius:17px;padding:20px;min-height:110px}
+.stat-value{color:var(--cyan);font:800 1.8rem 'Manrope',sans-serif}
+.stat-label{color:#b5c7d9;font-size:.88rem;margin-top:5px}
+.tag{display:inline-block;color:#9cf4e9;background:rgba(84,224,208,.09);border:1px solid rgba(84,224,208,.2);border-radius:999px;padding:6px 11px;font-size:.75rem;font-weight:700;margin:4px}
+.sidebar-logo{background:linear-gradient(135deg,#18344e,#123b48);border:1px solid rgba(84,224,208,.24);border-radius:17px;padding:17px;margin:4px 0 20px}
+.brand{color:white;font:800 1.6rem 'Manrope',sans-serif}
+.sub{color:#83e8df;font-size:.62rem;letter-spacing:.13em;font-weight:800}
+.nav-label{color:#7894ad;font-size:.67rem;font-weight:800;letter-spacing:.16em;margin:12px 0 8px 5px}
+.stButton>button{color:white!important;background:linear-gradient(110deg,#087f83,#176aa0)!important;border:1px solid #54e0d0!important;border-radius:12px!important;font-weight:800!important;min-height:46px}
+.stButton>button:hover{background:linear-gradient(110deg,#12a99f,#2588c5)!important}
+[data-testid="stFileUploader"]{background:rgba(18,36,56,.8);border:1px dashed rgba(84,224,208,.48);border-radius:17px;padding:12px}
+[data-testid="stFileUploader"],[data-testid="stFileUploader"] label,[data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploaderDropzoneInstructions"] span{color:#f3f7fc!important}
+[data-testid="stFileUploader"] button{color:white!important;background:#176a78!important;border:1px solid #54e0d0!important}
+[data-testid="stMetric"]{background:linear-gradient(145deg,#142a42,#102237);border:1px solid var(--line);border-radius:15px;padding:15px}
+[data-testid="stMetricLabel"]{color:#afc1d3!important}
+[data-testid="stMetricValue"]{color:var(--cyan)!important}
+.caption-note,[data-testid="stCaptionContainer"]{color:#819bb2!important}
+hr{border-color:var(--line)} footer{visibility:hidden}
 </style>
 """, unsafe_allow_html=True)
 
-# ------------------------- MODÈLE & OUTILS -------------------------
+
 @st.cache_resource
 def load_model():
     if not MODEL_PATH.exists():
         return None
     return tf.keras.models.load_model(MODEL_PATH, compile=False)
+
 
 @st.cache_resource
 def load_dashboard():
@@ -94,56 +79,105 @@ def load_dashboard():
         return None
     return Image.open(DASHBOARD_IMAGE_PATH).convert("RGB")
 
+
 def section_header(kicker, title, description=None):
     st.markdown(f'<div class="section-kicker">{kicker}</div>', unsafe_allow_html=True)
     st.title(title)
     if description:
         st.write(description)
 
-def split_composite(image, orientation):
-    """Découpe une image composée en deux photos indépendantes."""
-    width, height = image.size
-    if orientation == "Côte à côte (gauche / droite)":
-        middle = width // 2
-        return image.crop((0, 0, middle, height)), image.crop((middle, 0, width, height))
-    middle = height // 2
-    return image.crop((0, 0, width, middle)), image.crop((0, middle, width, height))
+
+def detect_photos(pil_image):
+    """
+    Détection automatique approximative de panneaux rectangulaires.
+    Renvoie des crops triés de haut en bas puis de gauche à droite.
+    """
+    rgb = np.array(pil_image.convert("RGB"))
+    h, w = rgb.shape[:2]
+    scale = min(1.0, 1800 / max(h, w))
+    if scale < 1:
+        work = cv2.resize(rgb, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    else:
+        work = rgb.copy()
+
+    gray = cv2.cvtColor(work, cv2.COLOR_RGB2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blurred, 35, 110)
+
+    # Fermer de petites interruptions dans les contours, sans imposer de grille.
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel, iterations=2)
+
+    contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    H, W = gray.shape
+    image_area = H * W
+    candidates = []
+
+    for contour in contours:
+        x, y, cw, ch = cv2.boundingRect(contour)
+        area = cw * ch
+        if area < image_area * 0.012:
+            continue
+        if cw < W * 0.07 or ch < H * 0.07:
+            continue
+        if cw > W * 0.98 and ch > H * 0.98:
+            continue
+        # Filtre les formes extrêmement fines, typiques de textes/bordures.
+        ratio = cw / max(ch, 1)
+        if ratio < 0.18 or ratio > 5.5:
+            continue
+        candidates.append((x, y, x + cw, y + ch, area))
+
+    # Supprimer les rectangles presque identiques / imbriqués.
+    candidates.sort(key=lambda b: b[4], reverse=True)
+    kept = []
+    for box in candidates:
+        x1, y1, x2, y2, area = box
+        duplicate = False
+        for k in kept:
+            ix1, iy1, ix2, iy2, _ = k
+            ix1i, iy1i = max(x1, ix1), max(y1, iy1)
+            ix2i, iy2i = min(x2, ix2), min(y2, iy2)
+            inter = max(0, ix2i - ix1i) * max(0, iy2i - iy1i)
+            smaller = min(area, k[4])
+            if smaller and inter / smaller > 0.82:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(box)
+
+    # Ne garder que des régions suffisamment grandes, puis trier visuellement.
+    kept.sort(key=lambda b: (b[1], b[0]))
+    if not kept:
+        return [], "Aucun contour rectangulaire fiable n'a été détecté."
+
+    # Convertir les coordonnées depuis l'image réduite vers l'image originale.
+    crops = []
+    for x1, y1, x2, y2, _ in kept:
+        left = max(0, int(x1 / scale))
+        top = max(0, int(y1 / scale))
+        right = min(w, int(x2 / scale))
+        bottom = min(h, int(y2 / scale))
+        if right - left >= 40 and bottom - top >= 40:
+            crops.append(pil_image.convert("RGB").crop((left, top, right, bottom)))
+
+    # Un grand rectangle unique correspond souvent à l'image entière : éviter
+    # de le présenter comme plusieurs détections.
+    if len(crops) == 1 and crops[0].size[0] * crops[0].size[1] > pil_image.size[0] * pil_image.size[1] * 0.78:
+        return [], "L'image semble former un seul panneau ou les séparations ne sont pas assez visibles."
+    return crops, None
+
 
 def predict_one(model, image):
     image = image.convert("RGB").resize(IMAGE_SIZE)
     array = np.asarray(image, dtype=np.float32) / 255.0
-    array = np.expand_dims(array, axis=0)
-    return float(model.predict(array, verbose=0).reshape(-1)[0])
+    return float(model.predict(np.expand_dims(array, axis=0), verbose=0).reshape(-1)[0])
 
-def show_prediction(title, image, score):
-    predicted_class = 1 if score >= THRESHOLD else 0
-    with st.container():
-        st.markdown(f'<div class="section-kicker">{title}</div>', unsafe_allow_html=True)
-        st.image(image, use_container_width=True)
-        a, b = st.columns(2)
-        a.metric("Score de sortie", f"{score * 100:.2f} %")
-        b.metric("Classe prédite", f"Classe {predicted_class}")
 
-        if predicted_class == 1:
-            st.warning("Classe 1 — catégories regroupées :")
-            st.markdown("""
-            <div class="panel">
-              <b style="color:#f3f7fc">MEL</b> — mélanome<br>
-              <b style="color:#f3f7fc">BCC</b> — carcinome basocellulaire<br>
-              <b style="color:#f3f7fc">AKIEC</b> — kératoses actiniques et carcinomes intraépidermiques
-            </div>""", unsafe_allow_html=True)
-        else:
-            st.success("Classe 0 — catégories regroupées :")
-            st.markdown("""
-            <div class="panel">
-              <b style="color:#f3f7fc">NV</b> — nævus mélanocytaires<br>
-              <b style="color:#f3f7fc">BKL</b> — lésions kératosiques bénignes<br>
-              <b style="color:#f3f7fc">DF</b> — dermatofibrome<br>
-              <b style="color:#f3f7fc">VASC</b> — lésions vasculaires
-            </div>""", unsafe_allow_html=True)
-        st.caption(f"Seuil appliqué : {THRESHOLD:.2f}. Le score est une sortie du modèle, pas une probabilité médicale validée.")
+def class_text(score):
+    return 1 if score >= THRESHOLD else 0
 
-# ------------------------- NAVIGATION -------------------------
+
 PAGES = ["Accueil", "Présentation du CNN", "Résultats expérimentaux", "Tester plusieurs photos"]
 if "page" not in st.session_state:
     st.session_state.page = "Accueil"
@@ -162,7 +196,6 @@ with st.sidebar:
     st.caption("Tâche · Classification binaire")
     st.caption("DERMAAI PREMIUM · 2026")
 
-# ------------------------- ACCUEIL -------------------------
 if st.session_state.page == "Accueil":
     st.markdown("""
     <div class="hero">
@@ -186,7 +219,6 @@ if st.session_state.page == "Accueil":
         col.markdown(f'<div class="stat-card"><div class="stat-value">{value}</div><div class="stat-label">{label}</div></div>', unsafe_allow_html=True)
     st.info("Projet académique uniquement : les prédictions ne constituent pas un diagnostic médical.")
 
-# ------------------------- PRÉSENTATION CNN -------------------------
 elif st.session_state.page == "Présentation du CNN":
     section_header("MODÈLE & MÉTHODOLOGIE", "Architecture du CNN", "Le réseau apprend des caractéristiques visuelles à partir des images.")
     steps = [
@@ -202,7 +234,6 @@ elif st.session_state.page == "Présentation du CNN":
     a.markdown('<div class="panel"><h3>Classe 0</h3><p>NV, BKL, DF, VASC</p></div>', unsafe_allow_html=True)
     b.markdown('<div class="panel"><h3>Classe 1</h3><p>MEL, BCC, AKIEC</p></div>', unsafe_allow_html=True)
 
-# ------------------------- RÉSULTATS -------------------------
 elif st.session_state.page == "Résultats expérimentaux":
     section_header("ÉVALUATION", "Résultats expérimentaux", "Performances rapportées sur le jeu de test du deuxième modèle CNN.")
     a, b, c = st.columns(3)
@@ -217,135 +248,125 @@ elif st.session_state.page == "Résultats expérimentaux":
     """)
     st.warning("Ces résultats sont expérimentaux et ne démontrent pas une aptitude au diagnostic médical.")
 
-# ------------------------- TEST DE PLUSIEURS PHOTOS -------------------------
 elif st.session_state.page == "Tester plusieurs photos":
     section_header(
         "ESPACE DE TEST",
-        "Analyser plusieurs photos séparément",
-        "Importe une seule image qui contient une grille de photos. Chaque case sera découpée puis envoyée individuellement au CNN."
+        "Détection et classement automatiques",
+        "Importe une image contenant une ou plusieurs photos. DermaAI tente de repérer automatiquement les panneaux, sans demander de lignes ni de colonnes."
     )
 
     st.markdown("""
     <div class="panel panel-accent">
-      <div class="section-kicker">IMPORTER UNE GRILLE DE PHOTOS</div>
-      <h3>Une image composée de plusieurs photos</h3>
-      <p>Exemple : pour une grille de 4 lignes et 3 colonnes, l'application découpe automatiquement 12 cases. Tu peux modifier le nombre de lignes et de colonnes selon ton image.</p>
+      <div class="section-kicker">ANALYSE AUTOMATIQUE</div>
+      <h3>Une image, plusieurs photos</h3>
+      <p>Le système recherche les contours des photos, estime leur nombre, les découpe puis les transmet une par une au CNN.</p>
     </div>
     """, unsafe_allow_html=True)
 
     uploaded_file = st.file_uploader(
-        "Importer l'image contenant la grille",
+        "Importer une image (JPG, JPEG ou PNG)",
         type=["jpg", "jpeg", "png"],
-        key="dermaai_grid_upload"
+        key="dermaai_auto_upload"
     )
-
-    c1, c2 = st.columns(2)
-    with c1:
-        rows = st.number_input("Nombre de lignes", min_value=1, max_value=10, value=4, step=1)
-    with c2:
-        cols = st.number_input("Nombre de colonnes", min_value=1, max_value=10, value=3, step=1)
 
     if uploaded_file is not None:
         try:
-            image_bytes = uploaded_file.getvalue()
+            raw = uploaded_file.getvalue()
             composite = Image.open(uploaded_file).convert("RGB")
-            width, height = composite.size
-            rows, cols = int(rows), int(cols)
+            signature = hashlib.md5(raw).hexdigest()
 
-            # Découpage régulier, en conservant tous les pixels malgré les arrondis.
-            tiles = []
-            for row in range(rows):
-                for col in range(cols):
-                    left = round(col * width / cols)
-                    right = round((col + 1) * width / cols)
-                    top = round(row * height / rows)
-                    bottom = round((row + 1) * height / rows)
-                    tiles.append(composite.crop((left, top, right, bottom)))
+            st.markdown('<div class="section-kicker">IMAGE IMPORTÉE</div>', unsafe_allow_html=True)
+            st.image(composite, caption=f"Image originale · {composite.width} × {composite.height} pixels", use_container_width=True)
 
-            signature = hashlib.md5(
-                image_bytes + f"{rows}x{cols}".encode("utf-8")
-            ).hexdigest()
+            with st.spinner("Recherche automatique des photos..."):
+                detected, detection_message = detect_photos(composite)
 
-            st.markdown('<div class="section-kicker">IMAGE ORIGINALE</div>', unsafe_allow_html=True)
-            st.image(composite, caption=f"Grille importée · {rows} lignes × {cols} colonnes · {len(tiles)} photos", use_container_width=True)
+            if detected:
+                st.success(f"{len(detected)} zone(s) photo détectée(s). Vérifie l'aperçu avant le classement.")
+                preview_cols = st.columns(min(4, len(detected)), gap="small")
+                for i, crop in enumerate(detected):
+                    with preview_cols[i % len(preview_cols)]:
+                        st.image(crop, caption=f"Photo détectée {i + 1}", use_container_width=True)
 
-            st.markdown('<div class="section-kicker">APERÇU DES PHOTOS DÉCOUPÉES</div>', unsafe_allow_html=True)
-            st.caption("Vérifie que chaque case contient bien une seule photo avant de lancer les prédictions.")
-
-            preview_columns = st.columns(min(cols, 4), gap="small")
-            for index, tile in enumerate(tiles):
-                with preview_columns[index % len(preview_columns)]:
-                    st.image(tile, caption=f"Photo {index + 1}", use_container_width=True)
-
-            too_small = any(min(tile.size) < 20 for tile in tiles)
-            if too_small:
-                st.error("Certaines cases sont trop petites. Importe une image de meilleure résolution ou réduis le nombre de lignes/colonnes.")
-            else:
-                if st.button("Lancer les prédictions pour toutes les photos", type="primary", use_container_width=True):
+                st.caption("La détection par contours est une estimation : vérifie que chaque aperçu correspond à une photo entière.")
+                if st.button("Classer automatiquement toutes les photos", type="primary", use_container_width=True):
                     try:
-                        with st.spinner(f"Analyse des {len(tiles)} photos par le CNN..."):
-                            model = load_model()
-                            if model is None:
-                                st.error("Modèle introuvable. Vérifie que 'cnn_dermatoscopie (1).keras' est à côté de app.py.")
-                                st.session_state.pop("grid_photo_results", None)
-                            else:
-                                scores = [predict_one(model, tile) for tile in tiles]
-                                st.session_state["grid_photo_results"] = {
-                                    "signature": signature,
-                                    "scores": scores
-                                }
+                        model = load_model()
+                        if model is None:
+                            st.error("Modèle introuvable. Vérifie que 'cnn_dermatoscopie (1).keras' est à côté de app.py.")
+                        else:
+                            with st.spinner(f"Classification de {len(detected)} photo(s)..."):
+                                scores = [predict_one(model, crop) for crop in detected]
+                            st.session_state["auto_photo_results"] = {
+                                "signature": signature,
+                                "scores": scores,
+                                "count": len(detected)
+                            }
                     except Exception as error:
-                        st.error("Une erreur est survenue pendant les prédictions.")
+                        st.error("Erreur pendant la classification.")
                         st.code(str(error))
 
-                results = st.session_state.get("grid_photo_results")
-                if results and results.get("signature") == signature:
+                results = st.session_state.get("auto_photo_results")
+                if results and results.get("signature") == signature and results.get("count") == len(detected):
+                    scores = results["scores"]
+                    classes = [class_text(s) for s in scores]
                     st.markdown("---")
-                    st.markdown('<div class="section-kicker">RÉSULTATS INDÉPENDANTS</div>', unsafe_allow_html=True)
-                    st.write("Chaque photo a été traitée séparément par le même modèle.")
+                    st.markdown('<div class="section-kicker">RÉSULTATS</div>', unsafe_allow_html=True)
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("Photos détectées", len(detected))
+                    m2.metric("Classe 0", classes.count(0))
+                    m3.metric("Classe 1", classes.count(1))
 
-                    result_cols = st.columns(min(cols, 3), gap="medium")
-                    for index, (tile, score) in enumerate(zip(tiles, results["scores"])):
-                        with result_cols[index % len(result_cols)]:
-                            predicted_class = 1 if score >= THRESHOLD else 0
+                    result_cols = st.columns(min(3, len(detected)), gap="medium")
+                    for i, (crop, score, predicted) in enumerate(zip(detected, scores, classes)):
+                        with result_cols[i % len(result_cols)]:
                             st.markdown('<div class="result-card">', unsafe_allow_html=True)
-                            st.image(tile, caption=f"Photo {index + 1}", use_container_width=True)
+                            st.image(crop, caption=f"Photo {i + 1}", use_container_width=True)
                             st.metric("Score de sortie", f"{score * 100:.2f} %")
-                            st.metric("Classe prédite", f"Classe {predicted_class}")
-                            if predicted_class == 1:
-                                st.warning("Classe 1 · MEL / BCC / AKIEC")
+                            st.metric("Classe", f"Classe {predicted}")
+                            if predicted == 1:
+                                st.warning("MEL / BCC / AKIEC")
                             else:
-                                st.success("Classe 0 · NV / BKL / DF / VASC")
+                                st.success("NV / BKL / DF / VASC")
                             st.markdown('</div>', unsafe_allow_html=True)
 
-                    # Tableau récapitulatif facile à consulter.
-                    st.markdown("#### Récapitulatif")
-                    summary_rows = []
-                    for index, score in enumerate(results["scores"]):
-                        pred = 1 if score >= THRESHOLD else 0
-                        summary_rows.append({
-                            "Photo": index + 1,
+                    summary = pd.DataFrame([
+                        {
+                            "Photo": i + 1,
                             "Score du modèle": f"{score * 100:.2f} %",
-                            "Classe prédite": f"Classe {pred}"
-                        })
-                    st.dataframe(summary_rows, use_container_width=True, hide_index=True)
-                    st.success(f"Les {len(tiles)} photos ont été envoyées séparément au modèle.")
+                            "Classe prédite": f"Classe {predicted}"
+                        }
+                        for i, (score, predicted) in enumerate(zip(scores, classes))
+                    ])
+                    st.markdown("#### Tableau récapitulatif")
+                    st.dataframe(summary, use_container_width=True, hide_index=True)
+            else:
+                st.warning(detection_message or "Aucune photo distincte détectée automatiquement.")
+                st.info(
+                    "Conseil : utilise un montage où les contours des photos sont visibles. "
+                    "Si les images sont collées sans frontière visuelle, se chevauchent ou sont fondues dans un arrière-plan similaire, "
+                    "un détecteur automatique ne peut pas toujours savoir où commence chaque photo."
+                )
+                if st.button("Traiter l'image entière comme une seule photo", use_container_width=True):
+                    model = load_model()
+                    if model is None:
+                        st.error("Modèle introuvable. Vérifie le fichier .keras.")
+                    else:
+                        score = predict_one(model, composite)
+                        st.metric("Score de sortie", f"{score * 100:.2f} %")
+                        st.metric("Classe prédite", f"Classe {class_text(score)}")
+                        st.warning("Cette option classe l'image entière : elle ne sépare pas les photos qu'elle pourrait contenir.")
         except Exception as error:
-            st.error("Impossible de lire ou de découper cette image.")
+            st.error("Impossible de lire cette image.")
             st.code(str(error))
 
-    st.info(
-        "Le découpage suppose une grille régulière : toutes les cases ont la même taille, "
-        "sans marges, séparations épaisses ni légendes intégrées. Si ton montage contient des espaces "
-        "ou des photos de tailles différentes, l'aperçu peut couper les photos au mauvais endroit."
-    )
     st.warning(
-        "Prototype académique uniquement. Le CNN renvoie une classe binaire par photo : "
-        "classe 0 (NV, BKL, DF, VASC) ou classe 1 (MEL, BCC, AKIEC). "
-        "Le score n'est pas une probabilité médicale validée et le résultat ne constitue pas un diagnostic."
+        "Prototype académique. La détection automatique dépend des contours et de la qualité du montage ; "
+        "elle n'est pas garantie pour toutes les images. Le CNN classe chaque zone détectée en classe 0 "
+        "(NV, BKL, DF, VASC) ou classe 1 (MEL, BCC, AKIEC). Le score n'est pas une probabilité médicale validée "
+        "et le résultat ne constitue pas un diagnostic."
     )
 
-# ------------------------- PIED DE PAGE -------------------------
 st.markdown("---")
 st.markdown("""
 <div style="text-align:center;padding:12px 0 4px">
