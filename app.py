@@ -3,7 +3,9 @@ import tensorflow as tf
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw, ImageFilter
+from io import BytesIO
+import base64
 from pathlib import Path
 import hashlib
 
@@ -103,6 +105,20 @@ button[data-baseweb="tab"] *,[data-testid="stTab"] *,[data-testid="stExpander"] 
 .hero,.panel,.lesion,.stat-card,[data-testid="stImage"]{animation:rise .5s ease backwards}
 @media (max-width:900px){.hero{padding:28px;min-height:0}.hero::before,.hero::after{display:none}}
 @media (prefers-reduced-motion:reduce){.hero,.hero::before,.panel,.lesion,.stat-card,.gauge i,.stButton>button,[data-testid="stImage"]{animation:none!important;transition:none!important}}
+
+:root{color-scheme:dark;--bg:#04101f;--ink:#f2f8ff;--muted:#b9cee2;--petrol:#35d6f5;--deep:#061a30;--line:rgba(80,210,255,.28)}
+[data-testid="stHeader"]{background:transparent}
+[data-testid="stSidebar"]{border-right:1px solid var(--line)}
+.panel,.lesion,.stat-card,[data-testid="stMetric"],[data-testid="stFileUploader"]{background:rgba(7,27,50,.76);backdrop-filter:blur(10px);box-shadow:inset 0 0 24px rgba(53,214,245,.09)}
+.panel:hover,.lesion:hover,.stat-card:hover{box-shadow:0 0 26px rgba(53,214,245,.3)}
+[data-testid="stFileUploader"]{border-color:var(--petrol)}
+[data-testid="stFileUploader"] section{background:rgba(4,16,31,.8)}
+.stButton>button{background:linear-gradient(110deg,#0a6f8f,#1766ad)!important;border-color:var(--petrol)!important}
+[data-testid="stFileUploader"] button{background:#0a6f8f!important}
+.hero{max-width:64%;min-height:0;padding:44px;background:rgba(6,28,52,.66);border:1px solid var(--line);backdrop-filter:blur(8px);box-shadow:0 0 40px rgba(53,214,245,.18)}
+.hero::before,.hero::after{display:none}
+.gauge{background:#0d2742}
+@media (max-width:900px){.hero{max-width:100%;padding:26px}.stApp{background-size:150% auto!important}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -119,6 +135,35 @@ def load_dashboard():
     if not DASHBOARD_IMAGE_PATH.exists():
         return None
     return Image.open(DASHBOARD_IMAGE_PATH).convert("RGB")
+
+
+# Zone de l'image utilisée par page (gauche, haut, droite, bas) et couleur d'accent
+FONDS = {
+    "Accueil": ((0.013, 0.014, 0.260, 0.490), "#35d6f5"),
+    "Guide des lésions": ((0.529, 0.653, 0.698, 0.910), "#54e0d0"),
+    "Présentation du CNN": ((0.524, 0.158, 0.885, 0.410), "#6da8ff"),
+    "Résultats expérimentaux": ((0.212, 0.650, 0.492, 0.990), "#3fe6ff"),
+    "Tester plusieurs photos": ((0.781, 0.515, 0.986, 0.700), "#7ad7ff"),
+}
+
+
+@st.cache_data
+def fond_page(box):
+    image = load_dashboard()
+    if image is None:
+        return ""
+    w, h = image.size
+    crop = image.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)))
+    crop = crop.resize((1100, round(1100 * crop.height / crop.width)), Image.LANCZOS)
+    # Bords fondus dans le bleu nuit pour éviter un rectangle visible
+    m = int(0.12 * min(crop.size))
+    mask = Image.new("L", crop.size, 0)
+    ImageDraw.Draw(mask).rectangle((m, m, crop.width - m, crop.height - m), fill=170)
+    mask = mask.filter(ImageFilter.GaussianBlur(m / 2))
+    result = Image.composite(crop, Image.new("RGB", crop.size, (4, 16, 31)), mask)
+    buffer = BytesIO()
+    result.save(buffer, "JPEG", quality=85)
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
 def section_header(kicker, title, description=None):
@@ -286,7 +331,7 @@ def icon(name):
 
 
 def lesion_cards(classe):
-    color = "#b93c33" if classe else "#0b6e75"
+    color = "#ff9b85" if classe else "#54e0d0"
     group = [item for item in LESIONS if item[1] == classe]
     cards = "".join(
         f'<div class="lesion" style="--c:{color};animation-delay:{i*90}ms">{icon(ic)}<h4>{code} · {name}</h4><span class="badge">{nature}</span><p>{text}</p></div>'
@@ -313,6 +358,11 @@ with st.sidebar:
     st.caption("Tâche · Classification binaire")
     st.caption("DERMAAI PREMIUM · 2026")
 
+box, accent = FONDS[st.session_state.page]
+uri = fond_page(box)
+layer = f'url("{uri}") right center / 62% auto no-repeat fixed,' if uri else ""
+st.markdown(f"<style>:root{{--petrol:{accent}}}.stApp{{background:{layer}#04101f}}</style>", unsafe_allow_html=True)
+
 if st.session_state.page == "Accueil":
     st.markdown("""
     <div class="hero">
@@ -338,7 +388,7 @@ if st.session_state.page == "Accueil":
                   ("crop", "2. Détecter", "Les photos clairement séparées sont découpées."),
                   ("analytics", "3. Classer", "Le CNN évalue chaque photo.")]
     st.markdown('<div class="grid">' + "".join(
-        f'<div class="lesion" style="--c:#2563a6;animation-delay:{i*120}ms">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>'
+        f'<div class="lesion" style="--c:#6da8ff;animation-delay:{i*120}ms">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>'
         for i, (ic, t, d) in enumerate(steps_home)) + '</div>', unsafe_allow_html=True)
     st.info("Projet académique uniquement : les prédictions ne constituent pas un diagnostic médical.")
 
@@ -362,7 +412,7 @@ elif st.session_state.page == "Présentation du CNN":
         ("05", "Classification", "Couche Dense puis sortie Sigmoid")
     ]
     for number, title, detail in steps:
-        st.markdown(f'<div class="panel"><b style="color:#0b6e75">{number}</b>　<b style="color:#10262e">{title}</b><p>{detail}</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="panel"><b style="color:#35d6f5">{number}</b>　<b style="color:white">{title}</b><p>{detail}</p></div>', unsafe_allow_html=True)
     a, b = st.columns(2)
     a.markdown('<div class="panel"><h3>Classe 0</h3><p>NV, BKL, DF, VASC</p></div>', unsafe_allow_html=True)
     b.markdown('<div class="panel"><h3>Classe 1</h3><p>MEL, BCC, AKIEC</p></div>', unsafe_allow_html=True)
@@ -456,7 +506,7 @@ elif st.session_state.page == "Tester plusieurs photos":
                                 st.error("Image non reconnue comme dermatoscopique. Importe une photo de lésion prise au dermatoscope.")
                                 continue
                             st.metric("Score brut du modèle", f"{score*100:.2f} %")
-                            color = "#b93c33" if predicted else "#0b6e75"
+                            color = "#ff9b85" if predicted else "#54e0d0"
                             st.markdown(f'<div class="gauge" style="--c:{color};--w:{score*100:.1f}%"><i></i><b></b></div>', unsafe_allow_html=True)
                             st.caption("Repère blanc : seuil de 40 %")
                             st.metric("Classe prédite", f"Classe {predicted}")
@@ -488,7 +538,7 @@ elif st.session_state.page == "Tester plusieurs photos":
 st.markdown("---")
 st.markdown("""
 <div style="text-align:center;padding:12px 0 4px">
-  <div style="color:#10262e;font-weight:800;letter-spacing:.04em">🔬 DERMAAI PREMIUM</div>
-  <div style="color:#4d656d;font-size:.78rem">Medical Artificial Intelligence · Projet académique de Deep Learning</div>
+  <div style="color:#dceaf5;font-weight:800;letter-spacing:.04em">🔬 DERMAAI PREMIUM</div>
+  <div style="color:#9fb8cf;font-size:.78rem">Medical Artificial Intelligence · Projet académique de Deep Learning</div>
 </div>
 """, unsafe_allow_html=True)
