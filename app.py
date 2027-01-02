@@ -201,6 +201,23 @@ def detect_photos(pil_image):
     return crops, "Méthode utilisée : séparations visibles."
 
 
+def est_dermatoscopique(image):
+    """Filtre approximatif (couleurs et texture) : il ne garantit rien."""
+    rgb = np.array(image.convert("RGB").resize((256, 256)))
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    visible = v >= 50  # ignore les coins noirs du dermatoscope
+    if visible.mean() < 0.35:
+        return False
+    if ((v >= 235) & (s <= 18)).mean() > 0.30:  # document, dessin, capture
+        return False
+    peau = ((h <= 25) | (h >= 140)) & (s >= 15) & visible
+    if peau.sum() / visible.sum() < 0.70:
+        return False
+    gris = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (5, 5), 0)
+    return (cv2.Canny(gris, 50, 150) > 0).mean() <= 0.15
+
+
 def predict_one(model, image):
     image = image.convert("RGB").resize(IMAGE_SIZE)
     array = np.asarray(image, dtype=np.float32) / 255.0
@@ -397,7 +414,7 @@ elif st.session_state.page == "Tester plusieurs photos":
                         st.error("Modèle introuvable. Vérifie que 'cnn_dermatoscopie (1).keras' est à côté de app.py.")
                     else:
                         with st.spinner(f"Classification de {len(detected)} zone(s)..."):
-                            scores = [predict_one(model, crop) for crop in detected]
+                            scores = [predict_one(model, crop) if est_dermatoscopique(crop) else None for crop in detected]
                         st.session_state["auto_photo_results"] = {
                             "signature": signature, "scores": scores, "count": len(detected)
                         }
@@ -408,18 +425,23 @@ elif st.session_state.page == "Tester plusieurs photos":
             results = st.session_state.get("auto_photo_results")
             if results and results.get("signature") == signature and results.get("count") == len(detected):
                 scores = results["scores"]
-                classes = [class_text(s) for s in scores]
+                classes = [None if s is None else class_text(s) for s in scores]
                 st.markdown("---")
                 st.markdown('<div class="section-kicker">RÉSULTATS</div>', unsafe_allow_html=True)
                 m1, m2, m3 = st.columns(3)
                 m1.metric("Photos détectées", len(detected))
                 m2.metric("Classe 0", classes.count(0))
                 m3.metric("Classe 1", classes.count(1))
+                if None in classes:
+                    st.warning(f"{classes.count(None)} image(s) non reconnue(s) : aucune classification.")
                 result_cols = st.columns(min(3, len(detected)), gap="medium")
                 for i, (crop, score, predicted) in enumerate(zip(detected, scores, classes)):
                     with result_cols[i % len(result_cols)]:
                         with st.container(border=True):
                             st.image(crop, caption=f"Photo {i+1}", use_container_width=True)
+                            if score is None:
+                                st.error("Image non reconnue comme dermatoscopique. Importe une photo de lésion prise au dermatoscope.")
+                                continue
                             st.metric("Score brut du modèle", f"{score*100:.2f} %")
                             color = "#ff9b85" if predicted else "#54e0d0"
                             st.markdown(f'<div class="gauge" style="--c:{color};--w:{score*100:.1f}%"><i></i><b></b></div>', unsafe_allow_html=True)
@@ -431,14 +453,14 @@ elif st.session_state.page == "Tester plusieurs photos":
                                 st.success("NV / BKL / DF / VASC", icon=":material/check_circle:")
                                 st.caption("Ne garantit pas que la lésion est bénigne.")
                 summary = pd.DataFrame([
-                    {"Photo": i+1, "Score brut du modèle": f"{score*100:.2f} %",
-                     "Classe prédite": f"Classe {predicted}"}
+                    {"Photo": i+1, "Score brut du modèle": "—" if score is None else f"{score*100:.2f} %",
+                     "Classe prédite": "Non reconnue" if score is None else f"Classe {predicted}"}
                     for i, (score, predicted) in enumerate(zip(scores, classes))
                 ])
                 st.markdown("#### Tableau récapitulatif")
                 st.dataframe(summary, use_container_width=True, hide_index=True)
                 with st.expander("Que signifient ces classes ?", icon=":material/menu_book:"):
-                    for c in sorted(set(classes)):
+                    for c in sorted(set(classes) - {None}):
                         lesion_cards(c)
         except Exception as error:
             st.error("Impossible de lire cette image.")
