@@ -76,7 +76,7 @@ hr{border-color:var(--line)} footer{visibility:hidden}
 .panel-accent{border-left:4px solid var(--petrol)}
 .stat-value{color:var(--petrol);font:700 2rem 'Lexend',sans-serif}
 .stat-label{color:var(--muted)}
-.panel,.lesion,.stat-card{transition:translate .25s,box-shadow .25s,border-color .25s}
+.panel,.lesion,.stat-card{transition:translate .12s,box-shadow .12s,border-color .12s}
 .panel:hover,.lesion:hover,.stat-card:hover{translate:0 -3px;border-color:var(--petrol);box-shadow:0 12px 28px rgba(8,59,69,.12)}
 [data-testid="stMetric"]{padding:14px}
 [data-testid="stMetricLabel"] *{color:var(--muted)!important}
@@ -87,7 +87,7 @@ hr{border-color:var(--line)} footer{visibility:hidden}
 .lesion>.ms{color:var(--c);font-size:2rem}
 .badge{color:var(--c);border:1px solid var(--c);border-radius:99px;padding:3px 10px;font-size:.78rem;font-weight:700}
 .gauge{position:relative;height:10px;border-radius:99px;background:#e0eced;margin:8px 0 4px}
-.gauge i{display:block;height:100%;border-radius:99px;background:var(--c);width:var(--w);animation:fill 1.2s ease}
+.gauge i{display:block;height:100%;border-radius:99px;background:var(--c);width:var(--w);animation:fill .35s ease}
 .gauge b{position:absolute;left:40%;top:-3px;width:2px;height:16px;background:var(--ink)}
 
 [data-testid="stFileUploader"]{background:#fff;border:2px dashed #8fbfc2;border-radius:14px;padding:14px}
@@ -102,20 +102,20 @@ button[data-baseweb="tab"] *,[data-testid="stTab"] *,[data-testid="stExpander"] 
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes fill{from{width:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
-.hero,.panel,.lesion,.stat-card,[data-testid="stImage"]{animation:rise .5s ease backwards}
+.hero,.panel,.lesion,.stat-card,[data-testid="stImage"]{animation:rise .18s ease-out backwards}
 @media (max-width:900px){.hero{padding:28px;min-height:0}.hero::before,.hero::after{display:none}}
 @media (prefers-reduced-motion:reduce){.hero,.hero::before,.panel,.lesion,.stat-card,.gauge i,.stButton>button,[data-testid="stImage"]{animation:none!important;transition:none!important}}
 
 :root{color-scheme:dark;--bg:#04101f;--ink:#f2f8ff;--muted:#b9cee2;--petrol:#35d6f5;--deep:#061a30;--line:rgba(80,210,255,.28)}
 [data-testid="stHeader"]{background:transparent}
 [data-testid="stSidebar"]{border-right:1px solid var(--line)}
-.panel,.lesion,.stat-card,[data-testid="stMetric"],[data-testid="stFileUploader"]{background:rgba(7,27,50,.76);backdrop-filter:blur(10px);box-shadow:inset 0 0 24px rgba(53,214,245,.09)}
+.panel,.lesion,.stat-card,[data-testid="stMetric"],[data-testid="stFileUploader"]{background:rgba(7,27,50,.76);box-shadow:inset 0 0 24px rgba(53,214,245,.09)}
 .panel:hover,.lesion:hover,.stat-card:hover{box-shadow:0 0 26px rgba(53,214,245,.3)}
 [data-testid="stFileUploader"]{border-color:var(--petrol)}
 [data-testid="stFileUploader"] section{background:rgba(4,16,31,.8)}
 .stButton>button{background:linear-gradient(110deg,#0a6f8f,#1766ad)!important;border-color:var(--petrol)!important}
 [data-testid="stFileUploader"] button{background:#0a6f8f!important}
-.hero{max-width:64%;min-height:0;padding:44px;background:rgba(6,28,52,.66);border:1px solid var(--line);backdrop-filter:blur(8px);box-shadow:0 0 40px rgba(53,214,245,.18)}
+.hero{max-width:64%;min-height:0;padding:44px;background:rgba(6,28,52,.66);border:1px solid var(--line);box-shadow:0 0 40px rgba(53,214,245,.18)}
 .hero::before,.hero::after{display:none}
 .gauge{background:#0d2742}
 @media (max-width:900px){.hero{max-width:100%;padding:26px}.stApp{background-size:150% auto!important}}
@@ -154,7 +154,7 @@ def fond_page(box):
         return ""
     w, h = image.size
     crop = image.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)))
-    crop = crop.resize((1100, round(1100 * crop.height / crop.width)), Image.LANCZOS)
+    crop = crop.resize((720, round(720 * crop.height / crop.width)), Image.LANCZOS)
     # Bords fondus dans le bleu nuit pour éviter un rectangle visible
     m = int(0.12 * min(crop.size))
     mask = Image.new("L", crop.size, 0)
@@ -162,7 +162,7 @@ def fond_page(box):
     mask = mask.filter(ImageFilter.GaussianBlur(m / 2))
     result = Image.composite(crop, Image.new("RGB", crop.size, (4, 16, 31)), mask)
     buffer = BytesIO()
-    result.save(buffer, "JPEG", quality=85)
+    result.save(buffer, "JPEG", quality=70)
     return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
@@ -248,6 +248,7 @@ def _area(box):
     return (box[2] - box[0]) * (box[3] - box[1])
 
 
+@st.cache_data(show_spinner=False, max_entries=5)
 def detect_photos(pil_image):
     """
     Renvoie toujours au moins une image : sans au moins deux photos
@@ -306,7 +307,7 @@ def est_dermatoscopique(image):
 def predict_one(model, image):
     image = image.convert("RGB").resize(IMAGE_SIZE)
     array = np.asarray(image, dtype=np.float32) / 255.0
-    return float(model.predict(np.expand_dims(array, axis=0), verbose=0).reshape(-1)[0])
+    return float(np.asarray(model(np.expand_dims(array, axis=0), training=False)).reshape(-1)[0])
 
 
 def class_text(score):
@@ -334,7 +335,7 @@ def lesion_cards(classe):
     color = "#ff9b85" if classe else "#54e0d0"
     group = [item for item in LESIONS if item[1] == classe]
     cards = "".join(
-        f'<div class="lesion" style="--c:{color};animation-delay:{i*90}ms">{icon(ic)}<h4>{code} · {name}</h4><span class="badge">{nature}</span><p>{text}</p></div>'
+        f'<div class="lesion" style="--c:{color}">{icon(ic)}<h4>{code} · {name}</h4><span class="badge">{nature}</span><p>{text}</p></div>'
         for i, (code, _, ic, name, nature, text) in enumerate(group))
     st.markdown(f'<div class="grid">{cards}</div>', unsafe_allow_html=True)
 
@@ -344,14 +345,17 @@ ICONS = dict(zip(PAGES, [":material/home:", ":material/menu_book:", ":material/n
 if "page" not in st.session_state:
     st.session_state.page = "Accueil"
 
+def aller_a(page):
+    st.session_state.page = page
+
+
 with st.sidebar:
     st.markdown('<div class="sidebar-logo"><div class="brand">🔬 DermaAI</div><div class="sub">MEDICAL INTELLIGENCE PLATFORM</div></div>', unsafe_allow_html=True)
     st.markdown('<div class="nav-label">ESPACE DE TRAVAIL</div>', unsafe_allow_html=True)
     for page in PAGES:
         active = st.session_state.page == page
-        if st.button(page, key="nav_" + page, icon=ICONS[page], type="primary" if active else "secondary", use_container_width=True):
-            st.session_state.page = page
-            st.rerun()
+        st.button(page, key="nav_" + page, icon=ICONS[page], type="primary" if active else "secondary",
+                  use_container_width=True, on_click=aller_a, args=(page,))
     st.markdown("---")
     st.caption("Dataset · HAM10000")
     st.caption("Architecture · CNN")
@@ -388,7 +392,7 @@ if st.session_state.page == "Accueil":
                   ("crop", "2. Détecter", "Les photos clairement séparées sont découpées."),
                   ("analytics", "3. Classer", "Le CNN évalue chaque photo.")]
     st.markdown('<div class="grid">' + "".join(
-        f'<div class="lesion" style="--c:#6da8ff;animation-delay:{i*120}ms">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>'
+        f'<div class="lesion" style="--c:#6da8ff">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>'
         for i, (ic, t, d) in enumerate(steps_home)) + '</div>', unsafe_allow_html=True)
     st.info("Projet académique uniquement : les prédictions ne constituent pas un diagnostic médical.")
 
